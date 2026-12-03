@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Échecs — Bride vola</title>
+  <style>
+    :root { --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --blue: #007aff; --light: #f0d9b5; --dark: #b58863; --sel: #5ac8fa; --last: rgba(255,204,0,0.45); }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 12px; }
+    .status { width: 100%; max-width: 380px; background: var(--card); border-radius: 16px; padding: 10px 14px; margin-bottom: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.05); display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
+    .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #e8f2ff; color: var(--blue); }
+    .pill.wait { background: #f2f2f7; color: var(--muted); }
+    .board { width: min(94vw, 380px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); border-radius: 16px; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,.12); border: 2px solid rgba(0,0,0,.08); }
+    .sq { display: flex; align-items: center; justify-content: center; font-size: clamp(24px, 8.2vw, 34px); cursor: pointer; position: relative; transition: transform 80ms ease-out; }
+    .sq:active { transform: scale(0.92); }
+    .sq.light { background: var(--light); }
+    .sq.dark { background: var(--dark); }
+    .sq.selected { box-shadow: inset 0 0 0 3px var(--blue); background: #cfe8ff !important; }
+    .sq.last { background-image: linear-gradient(var(--last), var(--last)); }
+    .coord { position: absolute; font-size: 9px; font-weight: 700; opacity: .55; pointer-events: none; }
+    .coord.f { bottom: 2px; right: 3px; }
+    .coord.r { top: 2px; left: 3px; }
+    .piece-w { color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,.75), 0 0 1px #000; }
+    .piece-b { color: #161618; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+    .hint { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: center; min-height: 20px; }
+    .err { color: #ff3b30; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="status">
+    <span id="roleLabel">Échecs 1v1</span>
+    <span id="turnPill" class="pill wait">Connexion...</span>
+  </div>
+  <div id="board" class="board"></div>
+  <div id="hint" class="hint">Touchez une pièce puis sa case de destination.</div>
+  <script>
+    const GLYPHS = { P:'♙', N:'♘', B:'♗', R:'♖', Q:'♕', K:'♔', p:'♟', n:'♞', b:'♝', r:'♜', q:'♛', k:'♚' };
+    const FILES = ['a','b','c','d','e','f','g','h'];
+    let latest = null;
+    let selected = null;
+
+    function parseFen(fen) {
+      const rows = fen.split(' ')[0].split('/');
+      const grid = [];
+      for (const row of rows) {
+        const arr = [];
+        for (const ch of row) {
+          if (ch >= '1' && ch <= '8') {
+            for (let i = 0; i < Number(ch); i++) arr.push(null);
+          } else arr.push(ch);
+        }
+        grid.push(arr);
+      }
+      return grid;
+    }
+
+    function render() {
+      const boardEl = document.getElementById('board');
+      const pill = document.getElementById('turnPill');
+      const roleLabel = document.getElementById('roleLabel');
+      const hint = document.getElementById('hint');
+      if (!latest || !latest.state || !latest.state.fen) {
+        boardEl.innerHTML = '';
+        pill.textContent = 'En attente d’adversaire';
+        return;
+      }
+      const { state, myId, currentTurn, status } = latest;
+      const amWhite = state.white === myId;
+      const myTurn = status === 'en_cours' && currentTurn === myId;
+      roleLabel.textContent = amWhite ? 'Vous jouez Blancs ♔' : 'Vous jouez Noirs ♚';
+      pill.textContent = status === 'terminee' ? 'Terminée' : myTurn ? 'À votre tour' : 'Tour adverse';
+      pill.className = 'pill' + (myTurn ? '' : ' wait');
+      if (state.inCheck && status === 'en_cours') {
+        hint.textContent = 'Échec au roi !';
+        hint.className = 'hint err';
+      } else if (state.lastMove) {
+        hint.textContent = 'Dernier coup : ' + state.lastMove.san;
+        hint.className = 'hint';
+      }
+
+      const grid = parseFen(state.fen);
+      boardEl.innerHTML = '';
+      const rOrder = amWhite ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+      const cOrder = amWhite ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+
+      for (let ri = 0; ri < 8; ri++) {
+        for (let ci = 0; ci < 8; ci++) {
+          const r = rOrder[ri], c = cOrder[ci];
+          const sqName = FILES[c] + (8 - r);
+          const piece = grid[r][c];
+          const div = document.createElement('div');
+          const isLight = (r + c) % 2 === 0;
+          div.className = 'sq ' + (isLight ? 'light' : 'dark');
+          if (selected === sqName) div.classList.add('selected');
+          if (state.lastMove && (state.lastMove.from === sqName || state.lastMove.to === sqName)) div.classList.add('last');
+          if (piece) {
+            const span = document.createElement('span');
+            span.textContent = GLYPHS[piece] || '';
+            span.className = piece === piece.toUpperCase() ? 'piece-w' : 'piece-b';
+            div.appendChild(span);
+          }
+          if (ri === 7) {
+            const cf = document.createElement('span');
+            cf.className = 'coord f';
+            cf.textContent = FILES[c];
+            div.appendChild(cf);
+          }
+          if (ci === 0) {
+            const cr = document.createElement('span');
+            cr.className = 'coord r';
+            cr.textContent = String(8 - r);
+            div.appendChild(cr);
+          }
+          div.addEventListener('pointerdown', () => onSquareTap(sqName, piece, amWhite, myTurn));
+          boardEl.appendChild(div);
+        }
+      }
+    }
+
+    function onSquareTap(sqName, piece, amWhite, myTurn) {
+      if (!myTurn) return;
+      const isMyPiece = piece && (amWhite ? piece === piece.toUpperCase() : piece === piece.toLowerCase());
+      if (selected === sqName) {
+        selected = null;
+        render();
+        return;
+      }
+      if (selected && !isMyPiece) {
+        window.parent.postMessage({ type: 'GAME_INTENT', intent: { from: selected, to: sqName, promotion: 'q' } }, window.location.origin);
+        selected = null;
+        render();
+        return;
+      }
+      if (isMyPiece) {
+        selected = sqName;
+        render();
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      const msg = ev.data || {};
+      if (msg.type === 'STATE_UPDATE') {
+        latest = msg;
+        selected = null;
+        render();
+      } else if (msg.type === 'ERROR') {
+        const hint = document.getElementById('hint');
+        hint.textContent = msg.message || 'Coup refusé';
+        hint.className = 'hint err';
+      }
+    });
+    window.parent.postMessage({ type: 'IFRAME_READY' }, window.location.origin);
+  </script>
+</body>
+</html>

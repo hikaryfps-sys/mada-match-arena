@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Ludo 1v1 — Bride vola</title>
+  <style>
+    :root { --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --red: #ff3b30; --blue: #007aff; --gold: #ffcc00; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 10px; gap: 10px; }
+    .top { width: 100%; max-width: 380px; background: var(--card); border-radius: 16px; padding: 10px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; }
+    .board-wrap { width: min(94vw, 370px); background: var(--card); border-radius: 20px; padding: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.08); }
+    svg { width: 100%; height: auto; display: block; }
+    .controls { width: 100%; max-width: 380px; background: var(--card); border-radius: 18px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 10px; }
+    .event { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .die { width: 52px; height: 52px; border-radius: 14px; background: #f2f2f7; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; border: 1px solid rgba(0,0,0,.06); }
+    .btn { flex: 1; height: 48px; border: 0; border-radius: 14px; background: var(--blue); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 90ms ease-out, opacity 90ms; }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: .4; cursor: default; }
+    .tokens-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .tok-btn { height: 42px; border-radius: 12px; border: 1.5px solid #e5e5ea; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 90ms ease-out; }
+    .tok-btn:active { transform: scale(0.95); }
+    .tok-btn.can { border-color: var(--blue); background: #eaf3ff; color: var(--blue); }
+    .tok-btn:disabled { opacity: .45; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span id="p1Score" style="color:var(--red)">Rouge : 0/4</span>
+    <span id="turnTxt">Chargement...</span>
+    <span id="p2Score" style="color:var(--blue)">Bleu : 0/4</span>
+  </div>
+  <div class="board-wrap"><svg id="svg" viewBox="0 0 150 150"></svg></div>
+  <div class="controls">
+    <div id="event" class="event">En attente de la partie...</div>
+    <div class="row">
+      <div id="die" class="die">–</div>
+      <button id="rollBtn" class="btn" disabled>Lancer le dé (serveur)</button>
+    </div>
+    <div id="tokBar" class="tokens-bar"></div>
+  </div>
+  <script>
+    const SAFE = new Set([0,8,13,21,26,34,39,47]);
+    // 52 outer coordinates on 15x15 grid (0..14)
+    const TRACK = [
+      [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+      [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+      [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+      [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+    ];
+    const HOME1 = [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]];
+    const HOME2 = [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]];
+    const BASE1 = [[1.6,1.6],[3.6,1.6],[1.6,3.6],[3.6,3.6]];
+    const BASE2 = [[10.4,10.4],[12.4,10.4],[10.4,12.4],[12.4,12.4]];
+
+    let latest = null;
+
+    function tokenXY(isP1, progress, idx) {
+      if (progress === -1) { const b = (isP1 ? BASE1 : BASE2)[idx]; return [b[1]*10+5, b[0]*10+5]; }
+      if (progress >= 51) {
+        const h = (isP1 ? HOME1 : HOME2)[Math.min(5, progress - 51)];
+        return [h[1]*10+5, h[0]*10+5];
+      }
+      const abs = ((isP1 ? 0 : 26) + progress) % 52;
+      const cell = TRACK[abs];
+      return [cell[1]*10+5, cell[0]*10+5];
+    }
+
+    function render() {
+      const svg = document.getElementById('svg');
+      const rollBtn = document.getElementById('rollBtn');
+      const dieEl = document.getElementById('die');
+      const evEl = document.getElementById('event');
+      const turnTxt = document.getElementById('turnTxt');
+      const tokBar = document.getElementById('tokBar');
+      if (!latest || !latest.state || !latest.state.tokens) return;
+
+      const { state, myId, currentTurn, status } = latest;
+      const myTurn = status === 'en_cours' && currentTurn === myId;
+      const amP1 = state.player1 === myId;
+      const t1 = state.tokens[state.player1] || [-1,-1,-1,-1];
+      const t2 = state.tokens[state.player2] || [-1,-1,-1,-1];
+      const myTokens = amP1 ? t1 : t2;
+
+      document.getElementById('p1Score').textContent = 'Rouge : ' + t1.filter(v => v === 56).length + '/4';
+      document.getElementById('p2Score').textContent = 'Bleu : ' + t2.filter(v => v === 56).length + '/4';
+      turnTxt.textContent = status === 'terminee' ? 'Terminée' : myTurn ? 'À vous !' : 'Tour adverse';
+      dieEl.textContent = state.dice ? String(state.dice) : '–';
+      evEl.textContent = state.lastEvent || '';
+      rollBtn.disabled = !(myTurn && state.phase === 'roll');
+
+      // Draw SVG board
+      let html = '<rect x="0" y="0" width="150" height="150" rx="10" fill="#fafafa" stroke="#e5e5ea"/>';
+      // Bases
+      html += '<rect x="4" y="4" width="52" height="52" rx="10" fill="#ffe5e3" stroke="#ff3b30" stroke-width="1.2"/>';
+      html += '<rect x="94" y="94" width="52" height="52" rx="10" fill="#e5f1ff" stroke="#007aff" stroke-width="1.2"/>';
+      html += '<rect x="94" y="4" width="52" height="52" rx="10" fill="#f2f2f7"/>';
+      html += '<rect x="4" y="94" width="52" height="52" rx="10" fill="#f2f2f7"/>';
+      // Track squares
+      TRACK.forEach(([r,c], idx) => {
+        const fill = idx === 0 ? '#ffd2cf' : idx === 26 ? '#cce4ff' : SAFE.has(idx) ? '#fff5cc' : '#ffffff';
+        html += `<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${fill}" stroke="#e5e5ea" stroke-width="0.6"/>`;
+        if (SAFE.has(idx)) html += `<text x="${c*10+5}" y="${r*10+7}" text-anchor="middle" font-size="6" fill="#c99700">★</text>`;
+      });
+      HOME1.slice(0,5).forEach(([r,c]) => { html += `<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="#ffdad7" stroke="#ff3b30" stroke-width="0.5"/>`; });
+      HOME2.slice(0,5).forEach(([r,c]) => { html += `<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="#d4e8ff" stroke="#007aff" stroke-width="0.5"/>`; });
+      html += '<rect x="60" y="60" width="30" height="30" rx="5" fill="#fff8d6" stroke="#ffcc00" stroke-width="1"/>';
+      html += '<text x="75" y="79" text-anchor="middle" font-size="13">🏆</text>';
+
+      // Draw tokens
+      const drawTokens = (arr, isP1, color) => {
+        arr.forEach((p, idx) => {
+          const [cx, cy] = tokenXY(isP1, p, idx);
+          const shift = (idx - 1.5) * 1.1;
+          const canMove = myTurn && state.phase === 'move' && (isP1 === amP1) && (state.movableTokens || []).includes(idx);
+          html += `<g data-tok="${isP1 === amP1 ? idx : -1}" style="cursor:${canMove ? 'pointer' : 'default'}">`;
+          if (canMove) html += `<circle cx="${cx+shift}" cy="${cy}" r="6" fill="none" stroke="${color}" stroke-width="1.2" opacity="0.7"/>`;
+          html += `<circle cx="${cx+shift}" cy="${cy}" r="3.9" fill="${color}" stroke="#fff" stroke-width="1.1"/>`;
+          html += `<text x="${cx+shift}" y="${cy+1.4}" text-anchor="middle" font-size="4.2" font-weight="700" fill="#fff">${idx+1}</text></g>`;
+        });
+      };
+      drawTokens(t1, true, '#ff3b30');
+      drawTokens(t2, false, '#007aff');
+      svg.innerHTML = html;
+
+      // Token quick-pick buttons
+      tokBar.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const can = myTurn && state.phase === 'move' && (state.movableTokens || []).includes(i);
+        const b = document.createElement('button');
+        b.className = 'tok-btn' + (can ? ' can' : '');
+        b.disabled = !can;
+        const st = myTokens[i] === -1 ? 'Base' : myTokens[i] === 56 ? 'Arrivé' : 'Case ' + (myTokens[i] + 1);
+        b.textContent = `P${i+1} · ${st}`;
+        b.addEventListener('pointerdown', () => {
+          if (!can) return;
+          window.parent.postMessage({ type: 'GAME_INTENT', intent: { action: 'move', tokenIndex: i } }, window.location.origin);
+        });
+        tokBar.appendChild(b);
+      }
+    }
+
+    document.getElementById('rollBtn').addEventListener('pointerdown', () => {
+      const btn = document.getElementById('rollBtn');
+      if (btn.disabled) return;
+      window.parent.postMessage({ type: 'GAME_INTENT', intent: { action: 'roll' } }, window.location.origin);
+    });
+
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      const msg = ev.data || {};
+      if (msg.type === 'STATE_UPDATE') { latest = msg; render(); }
+      else if (msg.type === 'ERROR') { document.getElementById('event').textContent = msg.message || 'Action refusée'; }
+    });
+    window.parent.postMessage({ type: 'IFRAME_READY' }, window.location.origin);
+  </script>
+</body>
+</html>

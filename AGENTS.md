@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture Decisions
+
+- **Server-authoritative game engines**: Keep all multiplayer and solo game rules in separated server-only modules under `src/lib/engines/*.server.ts` (`chess.server.ts`, `ludo.server.ts`, `dune-rush.server.ts`, `solo.server.ts`) so iframe clients never compute scores or outcomes.
+- **Iframe `postMessage` boundary**: Standalone HTML games under `public/games/` only render state received from the host and emit player intents or actions back via `window.parent.postMessage`; server functions under `src/lib/*.functions.ts` validate every move, update `rooms`/`moves`/`leaderboard`/`transactions`, and let Realtime broadcast room updates.
+- **Protected wallet & roles**: Keep user privileges exclusively in `public.user_roles` checked via `public.has_role`, and block direct client edits to `profiles.balance`, `games_played`, and `wins` via database trigger so only verified server functions mutate them.

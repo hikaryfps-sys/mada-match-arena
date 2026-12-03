@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Machine Chou Reny — Bride vola</title>
+  <style>
+    :root { --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --green: #34c759; --blue: #007aff; --gold: #ff9500; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 14px; }
+    .wrap { width: 100%; max-width: 370px; display: flex; flex-direction: column; gap: 12px; }
+    .bal { background: var(--card); border-radius: 16px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.05); font-variant-numeric: tabular-nums; }
+    .machine { background: linear-gradient(180deg, #1f1f24 0%, #121216 100%); border-radius: 26px; padding: 20px 16px; color: #fff; box-shadow: 0 18px 40px rgba(0,0,0,.22); text-align: center; }
+    .title { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #ffd60a; font-weight: 700; margin-bottom: 14px; }
+    .reels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .reel { aspect-ratio: 1; background: #fff; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 46px; box-shadow: inset 0 4px 10px rgba(0,0,0,.15); transition: transform 160ms cubic-bezier(.2,.9,.3,1.2); }
+    .reel.spin { transform: scale(0.93); opacity: 0.78; }
+    .res { min-height: 44px; font-size: 14px; font-weight: 600; color: #f5f5f7; display: flex; flex-direction: column; justify-content: center; }
+    .res.win { color: #30d158; }
+    .bets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .bet { height: 40px; border-radius: 12px; border: 1.5px solid #e5e5ea; background: var(--card); font-size: 12px; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; }
+    .bet.active { border-color: var(--blue); background: #eaf3ff; color: var(--blue); }
+    .spin-btn { width: 100%; height: 54px; border: 0; border-radius: 16px; background: var(--green); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(52,199,89,.3); transition: transform 90ms ease-out; }
+    .spin-btn:active { transform: scale(0.965); }
+    .spin-btn:disabled { opacity: .5; }
+    .table { background: var(--card); border-radius: 16px; padding: 10px 14px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bal">
+      <span style="font-size:13px;color:#6e6e73;font-weight:600">Solde Portefeuille</span>
+      <strong id="balTxt" style="font-size:17px">0 Ar</strong>
+    </div>
+    <div class="machine">
+      <div class="title">Machine Chou Reny · Tirage Serveur</div>
+      <div class="reels">
+        <div id="r0" class="reel">👑</div>
+        <div id="r1" class="reel">💎</div>
+        <div id="r2" class="reel">⭐</div>
+      </div>
+      <div id="res" class="res">Choisissez une mise et lancez les rouleaux</div>
+    </div>
+    <div id="bets" class="bets"></div>
+    <button id="spinBtn" class="spin-btn">Lancer la machine</button>
+    <div class="table">
+      <span>👑×3 : ×15</span>
+      <span>💎×3 : ×10</span>
+      <span>⭐×3 : ×6</span>
+      <span>Paire : ×1.5–2</span>
+    </div>
+  </div>
+  <script>
+    const BETS = [0, 100, 500, 1000, 2000];
+    const POOL = ['👑','💎','⭐','🎵','🌶️','🥥'];
+    let selectedBet = 0;
+    let spinning = false;
+    let spinAnim = null;
+
+    function fmt(n) { return Number(n || 0).toLocaleString('fr-FR') + ' Ar'; }
+
+    function renderBets() {
+      const box = document.getElementById('bets');
+      box.innerHTML = '';
+      BETS.forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = 'bet' + (selectedBet === b ? ' active' : '');
+        btn.textContent = b === 0 ? 'Gratuit' : b + ' Ar';
+        btn.addEventListener('pointerdown', () => { if (!spinning) { selectedBet = b; renderBets(); } });
+        box.appendChild(btn);
+      });
+    }
+
+    function startSpin() {
+      if (spinning) return;
+      spinning = true;
+      document.getElementById('spinBtn').disabled = true;
+      document.getElementById('res').className = 'res';
+      document.getElementById('res').textContent = 'Tirage cryptographique en cours...';
+      [0,1,2].forEach(i => document.getElementById('r'+i).classList.add('spin'));
+      spinAnim = setInterval(() => {
+        [0,1,2].forEach(i => { document.getElementById('r'+i).textContent = POOL[Math.floor(Math.random()*POOL.length)]; });
+      }, 75);
+      window.parent.postMessage({ type: 'SOLO_ACTION', action: 'spin_chou_reny', bet: selectedBet }, window.location.origin);
+    }
+
+    document.getElementById('spinBtn').addEventListener('pointerdown', startSpin);
+    renderBets();
+
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      const msg = ev.data || {};
+      if (msg.type === 'SOLO_INIT') {
+        document.getElementById('balTxt').textContent = fmt(msg.balance);
+      } else if (msg.type === 'SOLO_RESULT') {
+        setTimeout(() => {
+          clearInterval(spinAnim);
+          [0,1,2].forEach(i => {
+            const el = document.getElementById('r'+i);
+            el.classList.remove('spin');
+            el.textContent = (msg.icons && msg.icons[i]) || '⭐';
+          });
+          document.getElementById('balTxt').textContent = fmt(msg.balance);
+          const res = document.getElementById('res');
+          res.className = 'res' + (msg.isWin ? ' win' : '');
+          const gainTxt = msg.payout > 0 ? ` · +${fmt(msg.payout)}` : ` · +${msg.points} pts`;
+          res.textContent = msg.label + gainTxt;
+          spinning = false;
+          document.getElementById('spinBtn').disabled = false;
+        }, 420);
+      } else if (msg.type === 'ERROR') {
+        clearInterval(spinAnim);
+        [0,1,2].forEach(i => document.getElementById('r'+i).classList.remove('spin'));
+        document.getElementById('res').className = 'res';
+        document.getElementById('res').textContent = msg.message || 'Erreur';
+        spinning = false;
+        document.getElementById('spinBtn').disabled = false;
+      }
+    });
+    window.parent.postMessage({ type: 'IFRAME_READY' }, window.location.origin);
+  </script>
+</body>
+</html>

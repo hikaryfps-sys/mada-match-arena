@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Dune Rush — Bride vola</title>
+  <style>
+    :root { --bg: #faf5eb; --card: #ffffff; --sand: #f4e4c1; --sand2: #ecd7aa; --text: #1d1d1f; --muted: #6e6e73; --p1: #007aff; --p2: #ff3b30; --gold: #ff9500; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 12px; gap: 10px; }
+    .hud { width: 100%; max-width: 380px; background: var(--card); border-radius: 16px; padding: 10px 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .grid { width: min(94vw, 376px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 8px; background: #e8cfa0; border-radius: 20px; box-shadow: 0 12px 28px rgba(140,95,25,.16); }
+    .cell { border-radius: 11px; background: var(--sand); display: flex; align-items: center; justify-content: center; font-size: 20px; position: relative; transition: transform 90ms ease-out, box-shadow 120ms; }
+    .cell.alt { background: var(--sand2); }
+    .cell.rock { background: #7a6a58; color: #fff; }
+    .cell.reach { box-shadow: inset 0 0 0 2.5px #007aff; cursor: pointer; background: #fff7e0; }
+    .cell.reach:active { transform: scale(0.92); }
+    .badge { position: absolute; bottom: 2px; right: 4px; font-size: 9px; font-weight: 800; color: #9a5b00; }
+    .pawn { width: 72%; height: 72%; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 4px 10px rgba(0,0,0,.22); border: 2px solid #fff; }
+    .pawn.p1 { background: var(--p1); }
+    .pawn.p2 { background: var(--p2); }
+    .info { width: 100%; max-width: 380px; text-align: center; font-size: 13px; color: var(--muted); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span id="s1" style="color:var(--p1)">J1 : 0 / 10</span>
+    <span id="turnLabel">Tour 0/40</span>
+    <span id="s2" style="color:var(--p2)">J2 : 0 / 10</span>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div id="info" class="info">Déplacez-vous de 1 ou 2 cases pour collecter les cristaux d'épice.</div>
+  <script>
+    let latest = null;
+
+    function canReach(from, to, rockSet, oppPos) {
+      if (to.row === oppPos.row && to.col === oppPos.col) return false;
+      if (rockSet.has(to.row + ',' + to.col)) return false;
+      const d = Math.abs(from.row - to.row) + Math.abs(from.col - to.col);
+      if (d === 1) return true;
+      if (d !== 2) return false;
+      if (from.row === to.row) return !rockSet.has(from.row + ',' + ((from.col + to.col)/2));
+      if (from.col === to.col) return !rockSet.has(((from.row + to.row)/2) + ',' + from.col);
+      return !rockSet.has(from.row + ',' + to.col) || !rockSet.has(to.row + ',' + from.col);
+    }
+
+    function render() {
+      const gridEl = document.getElementById('grid');
+      if (!latest || !latest.state || !latest.state.positions) return;
+      const { state, myId, currentTurn, status } = latest;
+      const myTurn = status === 'en_cours' && currentTurn === myId;
+      const p1 = state.player1, p2 = state.player2;
+      const oppId = myId === p1 ? p2 : p1;
+      const myPos = state.positions[myId];
+      const oppPos = state.positions[oppId];
+      const rockSet = new Set((state.rocks || []).map(r => r.row + ',' + r.col));
+      const crystalMap = Object.fromEntries((state.crystals || []).map(c => [c.row + ',' + c.col, c]));
+
+      document.getElementById('s1').textContent = (myId === p1 ? 'Vous' : 'J1') + ' : ' + (state.scores[p1] || 0) + ' / ' + state.targetScore;
+      document.getElementById('s2').textContent = (myId === p2 ? 'Vous' : 'J2') + ' : ' + (state.scores[p2] || 0) + ' / ' + state.targetScore;
+      document.getElementById('turnLabel').textContent = status === 'terminee' ? 'Terminée' : myTurn ? 'À vous' : 'Adversaire';
+      document.getElementById('info').textContent = state.lastEvent || '';
+
+      gridEl.innerHTML = '';
+      for (let r = 0; r < state.gridSize; r++) {
+        for (let c = 0; c < state.gridSize; c++) {
+          const key = r + ',' + c;
+          const cell = document.createElement('div');
+          cell.className = 'cell' + ((r + c) % 2 ? ' alt' : '');
+          const isRock = rockSet.has(key);
+          const isP1 = state.positions[p1].row === r && state.positions[p1].col === c;
+          const isP2 = state.positions[p2].row === r && state.positions[p2].col === c;
+          const crystal = crystalMap[key];
+          const reachable = myTurn && myPos && oppPos && canReach(myPos, { row: r, col: c }, rockSet, oppPos);
+
+          if (isRock) { cell.classList.add('rock'); cell.textContent = '🪨'; }
+          else if (isP1) { cell.innerHTML = '<div class="pawn p1">J1</div>'; }
+          else if (isP2) { cell.innerHTML = '<div class="pawn p2">J2</div>'; }
+          else if (crystal) {
+            cell.innerHTML = (crystal.value === 2 ? '🌟' : '💎') + `<span class="badge">+${crystal.value}</span>`;
+          }
+
+          if (reachable) {
+            cell.classList.add('reach');
+            cell.addEventListener('pointerdown', () => {
+              window.parent.postMessage({ type: 'GAME_INTENT', intent: { action: 'move', row: r, col: c } }, window.location.origin);
+            });
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      const msg = ev.data || {};
+      if (msg.type === 'STATE_UPDATE') { latest = msg; render(); }
+      else if (msg.type === 'ERROR') { document.getElementById('info').textContent = msg.message || 'Coup refusé'; }
+    });
+    window.parent.postMessage({ type: 'IFRAME_READY' }, window.location.origin);
+  </script>
+</body>
+</html>
