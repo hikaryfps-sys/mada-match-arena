@@ -14,6 +14,9 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { applyThemePreference, getStoredTheme } from "@/lib/apple-motion";
+
+const POST_AUTH_REDIRECT_KEY = "bride_vola_post_auth_redirect";
 
 function NotFoundComponent() {
   return (
@@ -98,6 +101,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -126,11 +133,28 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
+    applyThemePreference(getStoredTheme());
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onMediaChange = () => {
+      if (getStoredTheme() === "system") applyThemePreference("system");
+    };
+    media.addEventListener("change", onMediaChange);
+    return () => media.removeEventListener("change", onMediaChange);
+  }, []);
+
+  useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") {
         queryClient.invalidateQueries();
+        if (event === "SIGNED_IN") {
+          const saved = window.sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
+          if (saved && saved.startsWith("/") && !saved.startsWith("//") && saved !== "/auth") {
+            window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+            void router.navigate({ to: saved });
+          }
+        }
       } else {
         queryClient.clear();
       }

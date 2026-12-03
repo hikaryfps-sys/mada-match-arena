@@ -5,15 +5,28 @@ import { useServerFn } from "@tanstack/react-start";
 import { LogOut, Shield, Trophy, Gamepad2, Save, User } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { AppleSegmentedControl } from "@/components/AppleSegmentedControl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { getMyProfileAndWalletFn, updateProfileFn } from "@/lib/wallet.functions";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  applyThemePreference,
+  getStoredTheme,
+  setLocalFeedbackPrefs,
+  triggerAppleFeedback,
+  type ThemeMode,
+} from "@/lib/apple-motion";
 import { supabase } from "@/integrations/supabase/client";
 
 const AVATAR_EMOJIS = ["🦁", "🦊", "🦅", "🐉", "⚡", "👑", "🎯", "🎲"];
+const THEME_OPTIONS = [
+  { value: "system" as const, label: "Système" },
+  { value: "light" as const, label: "Clair" },
+  { value: "dark" as const, label: "Sombre" },
+];
 
 export const Route = createFileRoute("/profil")({
   head: () => ({
@@ -50,7 +63,12 @@ function ProfilPage() {
   const [avatar, setAvatar] = useState("🦁");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
+  const [themeMode, setThemeMode] = useState<ThemeMode>("system");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setThemeMode(getStoredTheme());
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
@@ -59,7 +77,13 @@ function ProfilPage() {
     setAvatar(profile.avatar_url || "🦁");
     setSoundEnabled(profile.sound_enabled);
     setHapticsEnabled(profile.haptics_enabled);
+    setLocalFeedbackPrefs({ sound: profile.sound_enabled, haptics: profile.haptics_enabled });
   }, [profile]);
+
+  function handleThemeChange(next: ThemeMode) {
+    setThemeMode(next);
+    applyThemePreference(next);
+  }
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -74,9 +98,12 @@ function ProfilPage() {
           haptics_enabled: hapticsEnabled,
         },
       });
+      setLocalFeedbackPrefs({ sound: soundEnabled, haptics: hapticsEnabled });
+      triggerAppleFeedback("success");
       queryClient.invalidateQueries({ queryKey: ["wallet-profile"] });
       toast.success("Profil mis à jour.");
     } catch (err) {
+      triggerAppleFeedback("error");
       toast.error(err instanceof Error ? err.message : "Erreur de sauvegarde.");
     } finally {
       setSaving(false);
@@ -84,26 +111,41 @@ function ProfilPage() {
   }
 
   async function handleLogout() {
+    triggerAppleFeedback("tap");
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
     toast.success("Déconnecté.");
-    navigate({ to: "/" });
+    navigate({ to: "/auth", replace: true });
   }
 
   if (!authLoading && !user) {
     return (
       <AppShell title="Profil" subtitle="Statistiques et paramètres">
-        <div className="apple-card rounded-3xl p-6 text-center">
-          <User className="mx-auto h-10 w-10 text-primary" />
-          <h2 className="apple-section-title mt-3">Votre espace joueur</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Connectez-vous pour suivre vos victoires et personnaliser votre compte.
-          </p>
-          <Link
-            to="/auth"
-            className="apple-pressable mt-5 inline-flex h-11 items-center justify-center rounded-2xl bg-primary px-6 text-sm font-semibold text-primary-foreground"
-          >
-            Se connecter
-          </Link>
+        <div className="space-y-4">
+          <div className="apple-card rounded-[1.75rem] p-6 text-center">
+            <User className="mx-auto h-10 w-10 text-primary" />
+            <h2 className="apple-section-title mt-3">Votre espace joueur</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Connectez-vous avec Google, Lovable ou votre email pour suivre vos victoires et gérer votre portefeuille.
+            </p>
+            <Link
+              to="/auth"
+              search={{ redirect: "/profil" }}
+              className="apple-pressable mt-5 inline-flex h-11 items-center justify-center rounded-2xl bg-primary px-6 text-sm font-semibold text-primary-foreground"
+            >
+              Se connecter
+            </Link>
+          </div>
+          <div className="apple-card space-y-2.5 rounded-[1.5rem] p-4">
+            <div className="text-xs font-semibold text-muted-foreground">Apparence iOS</div>
+            <AppleSegmentedControl
+              layoutId="guest-theme-segment"
+              options={THEME_OPTIONS}
+              value={themeMode}
+              onChange={handleThemeChange}
+            />
+          </div>
         </div>
       </AppShell>
     );
@@ -112,13 +154,18 @@ function ProfilPage() {
   const played = profile?.games_played ?? 0;
   const wins = profile?.wins ?? 0;
   const winRate = played > 0 ? Math.round((wins / played) * 100) : 0;
+  const isAvatarUrl = /^https?:\/\//i.test(avatar);
 
   return (
     <AppShell title="Profil" subtitle={user?.email ?? user?.phone ?? ""}>
       <div className="space-y-4">
-        <section className="apple-card flex items-center gap-4 rounded-3xl p-5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent text-3xl">
-            {avatar}
+        <section className="apple-card flex items-center gap-4 rounded-[1.75rem] p-5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[1.25rem] bg-accent text-3xl">
+            {isAvatarUrl ? (
+              <img src={avatar} alt={profile?.username ?? "Avatar"} className="h-full w-full object-cover" />
+            ) : (
+              avatar
+            )}
           </div>
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold">{profile?.username ?? "Joueur"}</h2>
@@ -205,12 +252,36 @@ function ProfilPage() {
 
           <div className="flex items-center justify-between pt-1">
             <Label htmlFor="sw-sound" className="text-sm font-normal">Effets sonores</Label>
-            <Switch id="sw-sound" checked={soundEnabled} onCheckedChange={setSoundEnabled} />
+            <Switch
+              id="sw-sound"
+              checked={soundEnabled}
+              onCheckedChange={(v) => {
+                setSoundEnabled(v);
+                setLocalFeedbackPrefs({ sound: v, haptics: hapticsEnabled });
+              }}
+            />
           </div>
 
           <div className="flex items-center justify-between">
             <Label htmlFor="sw-haptic" className="text-sm font-normal">Retour haptique</Label>
-            <Switch id="sw-haptic" checked={hapticsEnabled} onCheckedChange={setHapticsEnabled} />
+            <Switch
+              id="sw-haptic"
+              checked={hapticsEnabled}
+              onCheckedChange={(v) => {
+                setHapticsEnabled(v);
+                setLocalFeedbackPrefs({ sound: soundEnabled, haptics: v });
+              }}
+            />
+          </div>
+
+          <div className="space-y-1.5 pt-1">
+            <Label>Apparence</Label>
+            <AppleSegmentedControl
+              layoutId="profile-theme-segment"
+              options={THEME_OPTIONS}
+              value={themeMode}
+              onChange={handleThemeChange}
+            />
           </div>
 
           <Button type="submit" disabled={saving} className="apple-pressable h-11 w-full rounded-xl font-semibold">

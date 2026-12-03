@@ -121,6 +121,7 @@ function SalonsPage() {
           </p>
           <Link
             to="/auth"
+            search={{ redirect: "/salons" }}
             className="apple-pressable mt-5 inline-flex h-11 items-center justify-center rounded-2xl bg-primary px-6 text-sm font-semibold text-primary-foreground"
           >
             Se connecter

@@ -2,15 +2,16 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Play, Swords, Users, KeyRound, LogIn } from "lucide-react";
-import { motion } from "motion/react";
+import { Play, Swords, Users, KeyRound } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { listGamesFn } from "@/lib/games.functions";
 import { createOrMatchRoomFn } from "@/lib/rooms.functions";
 import { AppShell } from "@/components/AppShell";
+import { AppleSheet } from "@/components/AppleSheet";
 import { SoloGameModal, type GameItem } from "@/components/SoloGameModal";
-import { useAuth, triggerHaptic } from "@/hooks/use-auth";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/use-auth";
+import { APPLE_SPRING, triggerAppleFeedback } from "@/lib/apple-motion";
 import { Button } from "@/components/ui/button";
 
 const gamesQueryOptions = queryOptions({
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/")({
 function JeuxPage() {
   const { data: games } = useSuspenseQuery(gamesQueryOptions);
   const { user } = useAuth();
+  const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const createOrMatch = useServerFn(createOrMatchRoomFn);
 
@@ -44,10 +46,10 @@ function JeuxPage() {
   const [launching, setLaunching] = useState(false);
 
   function handleOpenGame(game: GameItem) {
-    triggerHaptic(10);
+    triggerAppleFeedback("tap");
     if (!user) {
       toast.info("Connectez-vous pour enregistrer vos scores et jouer en 1v1.");
-      navigate({ to: "/auth" });
+      navigate({ to: "/auth", search: { redirect: "/" } });
       return;
     }
     if (game.mode === "multiplayer") {
@@ -79,35 +81,23 @@ function JeuxPage() {
   }
 
   return (
-    <AppShell
-      title="Jeux"
-      subtitle="Duels 1v1 et défis solo"
-      headerRight={
-        !user ? (
-          <Link
-            to="/auth"
-            className="apple-pressable inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
-          >
-            <LogIn className="h-3.5 w-3.5" /> Connexion
-          </Link>
-        ) : null
-      }
-    >
+    <AppShell title="Jeux" subtitle="Duels 1v1 et défis solo">
       <section className="grid grid-cols-2 gap-3.5">
         {games.map((game, idx) => (
           <motion.button
             key={game.id}
             type="button"
-            initial={{ opacity: 0, y: 12 }}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", bounce: 0, duration: 0.35, delay: idx * 0.04 }}
+            transition={reducedMotion ? { duration: 0.16 } : { ...APPLE_SPRING.default, delay: idx * 0.035 }}
+            onPointerDown={() => triggerAppleFeedback("tap")}
             onClick={() => handleOpenGame(game)}
-            className="apple-card apple-pressable group flex flex-col justify-between rounded-3xl p-4 text-left"
+            className="apple-card apple-pressable group flex flex-col justify-between rounded-[1.5rem] p-4 text-left"
           >
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div
-                  className="flex h-13 w-13 items-center justify-center rounded-2xl text-3xl shadow-inner"
+                  className="flex h-13 w-13 items-center justify-center rounded-[1.05rem] text-3xl shadow-inner"
                   style={{ backgroundColor: `${game.accent_color}18` }}
                 >
                   {game.icone}
@@ -147,45 +137,46 @@ function JeuxPage() {
         <SoloGameModal game={activeSoloGame} onClose={() => setActiveSoloGame(null)} />
       ) : null}
 
-      <Dialog open={Boolean(multiSheetGame)} onOpenChange={(o) => !o && setMultiSheetGame(null)}>
-        <DialogContent className="max-w-sm rounded-3xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <span className="text-2xl">{multiSheetGame?.icone}</span>
-              {multiSheetGame?.nom} · Duel 1v1
-            </DialogTitle>
-            <DialogDescription>
-              Règles validées côté serveur en temps réel. Deux comptes distincts requis.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mt-2 space-y-2.5">
-            <Button
-              disabled={launching}
-              onClick={() => handleStartMultiplayer("matchmaking")}
-              className="apple-pressable h-12 w-full justify-start gap-3 rounded-2xl px-4 text-sm font-semibold"
-            >
-              <Users className="h-4 w-4" />
-              Matchmaking automatique
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={launching}
-              onClick={() => handleStartMultiplayer("private")}
-              className="apple-pressable h-12 w-full justify-start gap-3 rounded-2xl px-4 text-sm font-semibold"
-            >
-              <KeyRound className="h-4 w-4" />
-              Créer un salon avec code d'invitation
-            </Button>
-            <Link
-              to="/salons"
-              onClick={() => setMultiSheetGame(null)}
-              className="block pt-1 text-center text-xs font-medium text-primary"
-            >
-              Rejoindre un salon existant →
-            </Link>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <AppleSheet
+        open={Boolean(multiSheetGame)}
+        onOpenChange={(o) => !o && setMultiSheetGame(null)}
+        title={
+          <span className="flex items-center gap-2">
+            <span className="text-2xl">{multiSheetGame?.icone}</span>
+            <span>{multiSheetGame?.nom} · Duel 1v1</span>
+          </span>
+        }
+        description="Règles validées côté serveur en temps réel. Glissez vers le bas pour fermer."
+      >
+        <div className="mt-2 space-y-2.5 pb-1">
+          <Button
+            disabled={launching}
+            onPointerDown={() => triggerAppleFeedback("tap")}
+            onClick={() => handleStartMultiplayer("matchmaking")}
+            className="apple-pressable h-12 w-full justify-start gap-3 rounded-2xl px-4 text-sm font-semibold"
+          >
+            <Users className="h-4 w-4" />
+            Matchmaking automatique
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={launching}
+            onPointerDown={() => triggerAppleFeedback("tap")}
+            onClick={() => handleStartMultiplayer("private")}
+            className="apple-pressable h-12 w-full justify-start gap-3 rounded-2xl px-4 text-sm font-semibold"
+          >
+            <KeyRound className="h-4 w-4" />
+            Créer un salon avec code d'invitation
+          </Button>
+          <Link
+            to="/salons"
+            onClick={() => setMultiSheetGame(null)}
+            className="block pt-1 text-center text-xs font-semibold text-primary"
+          >
+            Rejoindre un salon existant →
+          </Link>
+        </div>
+      </AppleSheet>
     </AppShell>
   );
 }

@@ -5,12 +5,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowDownLeft, ArrowUpRight, Wallet, CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { AppleSheet } from "@/components/AppleSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { getMyProfileAndWalletFn, requestDepositFn, requestWithdrawalFn } from "@/lib/wallet.functions";
-import { useAuth, formatAriary, triggerHaptic } from "@/hooks/use-auth";
+import { useAuth, formatAriary } from "@/hooks/use-auth";
+import { triggerAppleFeedback } from "@/lib/apple-motion";
 import { supabase } from "@/integrations/supabase/client";
 
 const PROVIDERS = [
@@ -69,7 +70,7 @@ function PortefeuillePage() {
   }, [queryClient, user]);
 
   function openModal(kind: "depot" | "retrait") {
-    triggerHaptic(10);
+    triggerAppleFeedback("tap");
     setAmount("");
     setReference("");
     setPhone(data?.profile?.phone ?? "");
@@ -89,16 +90,19 @@ function PortefeuillePage() {
         await submitDeposit({
           data: { provider, amount: parsedAmount, phone: phone.trim(), reference: reference.trim() },
         });
+        triggerAppleFeedback("success");
         toast.success("Demande de dépôt enregistrée (en attente de validation).");
       } else if (modal === "retrait") {
         await submitWithdrawal({
           data: { provider, amount: parsedAmount, phone: phone.trim() },
         });
+        triggerAppleFeedback("success");
         toast.success("Demande de retrait envoyée (en attente de validation).");
       }
       setModal(null);
       queryClient.invalidateQueries({ queryKey: ["wallet-profile"] });
     } catch (err) {
+      triggerAppleFeedback("error");
       toast.error(err instanceof Error ? err.message : "Opération impossible.");
     } finally {
       setBusy(false);
@@ -116,6 +120,7 @@ function PortefeuillePage() {
           </p>
           <Link
             to="/auth"
+            search={{ redirect: "/portefeuille" }}
             className="apple-pressable mt-5 inline-flex h-11 items-center justify-center rounded-2xl bg-primary px-6 text-sm font-semibold text-primary-foreground"
           >
             Se connecter
@@ -160,7 +165,7 @@ function PortefeuillePage() {
               Aucune transaction pour le moment. Effectuez un premier dépôt pour démarrer.
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="apple-inset-group">
               {transactions.map((tx) => {
                 const isCredit = tx.type === "depot" || tx.type === "gain";
                 const providerLabel =
@@ -172,7 +177,7 @@ function PortefeuillePage() {
                         ? "Airtel Money"
                         : "Jeu";
                 return (
-                  <div key={tx.id} className="apple-card flex items-center justify-between gap-3 rounded-2xl p-3.5">
+                  <div key={tx.id} className="apple-row-pressable flex items-center justify-between gap-3 px-4 py-3.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-sm font-semibold capitalize">
                         <span>{tx.type === "depot" ? "Dépôt" : tx.type === "retrait" ? "Retrait" : tx.type === "gain" ? "Gain jeu" : "Mise jeu"}</span>
@@ -214,83 +219,83 @@ function PortefeuillePage() {
         </section>
       </div>
 
-      <Dialog open={Boolean(modal)} onOpenChange={(o) => !o && setModal(null)}>
-        <DialogContent className="max-w-sm rounded-3xl">
-          <DialogHeader>
-            <DialogTitle>{modal === "depot" ? "Nouveau dépôt" : "Demande de retrait"}</DialogTitle>
-            <DialogDescription>
-              {modal === "depot"
-                ? "Sélectionnez votre opérateur et indiquez la référence du transfert."
-                : `Solde disponible : ${formatAriary(balance)}. Validé par l'équipe admin.`}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              {PROVIDERS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setProvider(p.id)}
-                  className={`apple-pressable rounded-2xl border p-2.5 text-center transition-all ${
-                    provider === p.id
-                      ? "border-primary bg-accent text-accent-foreground"
-                      : "border-border bg-background text-foreground"
-                  }`}
-                >
-                  <div className="text-xs font-semibold">{p.label}</div>
-                  <div className="text-[10px] text-muted-foreground">{p.hint}</div>
-                </button>
-              ))}
-            </div>
+      <AppleSheet
+        open={Boolean(modal)}
+        onOpenChange={(o) => !o && setModal(null)}
+        title={modal === "depot" ? "Nouveau dépôt" : "Demande de retrait"}
+        description={
+          modal === "depot"
+            ? "Sélectionnez votre opérateur et indiquez la référence du transfert."
+            : `Solde disponible : ${formatAriary(balance)}. Validé par l'équipe admin.`
+        }
+      >
+        <form onSubmit={handleSubmit} className="mt-2 space-y-4 pb-1">
+          <div className="grid grid-cols-3 gap-2">
+            {PROVIDERS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onPointerDown={() => triggerAppleFeedback("select")}
+                onClick={() => setProvider(p.id)}
+                className={`apple-pressable rounded-2xl border p-2.5 text-center transition-all ${
+                  provider === p.id
+                    ? "border-primary bg-accent text-accent-foreground"
+                    : "border-border bg-secondary/40 text-foreground"
+                }`}
+              >
+                <div className="text-xs font-semibold">{p.label}</div>
+                <div className="text-[10px] text-muted-foreground">{p.hint}</div>
+              </button>
+            ))}
+          </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="tx-amount">Montant (Ar)</Label>
+            <Input
+              id="tx-amount"
+              type="number"
+              inputMode="numeric"
+              min={modal === "depot" ? 100 : 500}
+              required
+              placeholder="Ex : 5000"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="apple-numeric h-11 rounded-2xl bg-secondary/50"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="tx-phone">Numéro Mobile Money</Label>
+            <Input
+              id="tx-phone"
+              type="tel"
+              required
+              placeholder="034 12 345 67"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="h-11 rounded-2xl bg-secondary/50"
+            />
+          </div>
+
+          {modal === "depot" ? (
             <div className="space-y-1.5">
-              <Label htmlFor="tx-amount">Montant (Ar)</Label>
+              <Label htmlFor="tx-ref">Référence de transaction</Label>
               <Input
-                id="tx-amount"
-                type="number"
-                inputMode="numeric"
-                min={modal === "depot" ? 100 : 500}
+                id="tx-ref"
                 required
-                placeholder="Ex : 5000"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="rounded-xl apple-numeric"
+                placeholder="Ex : MV26120398451"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                className="h-11 rounded-2xl bg-secondary/50 font-mono"
               />
             </div>
+          ) : null}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="tx-phone">Numéro Mobile Money</Label>
-              <Input
-                id="tx-phone"
-                type="tel"
-                required
-                placeholder="034 12 345 67"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
-
-            {modal === "depot" ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="tx-ref">Référence de transaction</Label>
-                <Input
-                  id="tx-ref"
-                  required
-                  placeholder="Ex : MV26120398451"
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  className="rounded-xl font-mono"
-                />
-              </div>
-            ) : null}
-
-            <Button type="submit" disabled={busy} className="apple-pressable h-11 w-full rounded-xl font-semibold">
-              {busy ? "Envoi..." : modal === "depot" ? "Confirmer le dépôt" : "Demander le retrait"}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+          <Button type="submit" disabled={busy} className="apple-pressable h-11 w-full rounded-2xl font-semibold">
+            {busy ? "Envoi..." : modal === "depot" ? "Confirmer le dépôt" : "Demander le retrait"}
+          </Button>
+        </form>
+      </AppleSheet>
     </AppShell>
   );
 }

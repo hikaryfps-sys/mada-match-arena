@@ -4,13 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Trophy, Medal } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { AppleSegmentedControl } from "@/components/AppleSegmentedControl";
 import { getLeaderboardFn, listGamesFn } from "@/lib/games.functions";
 import { useAuth } from "@/hooks/use-auth";
+import { triggerAppleFeedback } from "@/lib/apple-motion";
 
 const PERIODS = [
-  { id: "day" as const, label: "Jour" },
-  { id: "week" as const, label: "Semaine" },
-  { id: "all" as const, label: "Tout temps" },
+  { value: "day" as const, label: "Jour" },
+  { value: "week" as const, label: "Semaine" },
+  { value: "all" as const, label: "Tout temps" },
 ];
 
 export const Route = createFileRoute("/classement")({
@@ -50,24 +52,17 @@ function ClassementPage() {
   return (
     <AppShell title="Classement" subtitle="Top joueurs vérifiés côté serveur">
       <div className="space-y-4">
-        <div className="grid grid-cols-3 rounded-2xl bg-secondary p-1">
-          {PERIODS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPeriod(p.id)}
-              className={`apple-pressable rounded-xl py-2 text-xs font-semibold transition-all ${
-                period === p.id ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <AppleSegmentedControl
+          layoutId="leaderboard-period-segment"
+          options={PERIODS}
+          value={period}
+          onChange={setPeriod}
+        />
 
         <div className="flex gap-2 overflow-x-auto pb-1">
           <button
             type="button"
+            onPointerDown={() => triggerAppleFeedback("select")}
             onClick={() => setGameId(null)}
             className={`apple-pressable shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
               gameId === null ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border"
@@ -79,6 +74,7 @@ function ClassementPage() {
             <button
               key={g.id}
               type="button"
+              onPointerDown={() => triggerAppleFeedback("select")}
               onClick={() => setGameId(g.id)}
               className={`apple-pressable shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
                 gameId === g.id ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border"
@@ -124,16 +120,17 @@ function ClassementPage() {
               </p>
             </div>
           ) : (
-            entries.map((row) => {
-              const isMe = user?.id === row.user_id;
-              const rank = Number(row.rank);
-              return (
-                <div
-                  key={row.user_id}
-                  className={`flex items-center justify-between gap-3 rounded-2xl p-3.5 ${
-                    isMe ? "border-2 border-primary bg-accent/60" : "apple-card"
-                  }`}
-                >
+            <div className="apple-inset-group">
+              {entries.map((row) => {
+                const isMe = user?.id === row.user_id;
+                const rank = Number(row.rank);
+                return (
+                  <div
+                    key={row.user_id}
+                    className={`apple-row-pressable flex items-center justify-between gap-3 px-4 py-3.5 ${
+                      isMe ? "bg-accent/55" : ""
+                    }`}
+                  >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`apple-numeric flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
@@ -162,7 +159,8 @@ function ClassementPage() {
                   </div>
                 </div>
               );
-            })
+              })}
+            </div>
           )}
         </section>
       </div>
