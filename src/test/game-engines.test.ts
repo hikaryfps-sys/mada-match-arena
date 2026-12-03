@@ -7,10 +7,14 @@ import { generateMathsQuestions, gradeMathsSession, spinChouReny } from "@/lib/e
 describe("Échecs — moteur serveur chess.js", () => {
   it("valide un coup légal et refuse un coup illégal ou hors tour", () => {
     const init = createInitialChessState("p1", "p2");
+    expect(init.legalMoves.length).toBe(20);
     const step1 = applyChessMove(init, "p1", { from: "e2", to: "e4" });
     expect(step1.nextTurn).toBe("p2");
     expect(step1.finished).toBe(false);
     expect(step1.nextState.lastMove?.san).toBe("e4");
+    expect(step1.nextState.lastMove?.badge.code).toBeDefined();
+    expect(step1.nextState.legalMoves.length).toBe(20);
+    expect(step1.nextState.history).toHaveLength(1);
 
     expect(() => applyChessMove(step1.nextState, "p1", { from: "d2", to: "d4" })).toThrow();
     expect(() => applyChessMove(step1.nextState, "p2", { from: "e7", to: "e1" })).toThrow();
@@ -25,6 +29,8 @@ describe("Échecs — moteur serveur chess.js", () => {
     expect(mate.finished).toBe(true);
     expect(mate.winnerId).toBe("p2");
     expect(mate.endReason).toBe("victoire");
+    expect(mate.nextState.lastMove?.badge.code).toBe("brilliant");
+    expect(mate.nextState.legalMoves).toHaveLength(0);
   });
 });
 

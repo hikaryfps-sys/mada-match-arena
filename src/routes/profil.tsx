@@ -127,7 +127,7 @@ function ProfilPage() {
             <User className="mx-auto h-10 w-10 text-primary" />
             <h2 className="apple-section-title mt-3">Votre espace joueur</h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Connectez-vous avec Google, Lovable ou votre email pour suivre vos victoires et gérer votre portefeuille.
+              Connectez-vous avec Google ou votre email pour suivre vos victoires et gérer votre portefeuille.
             </p>
             <Link
               to="/auth"

@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Mail, ArrowLeft, Lock, User, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
@@ -45,9 +44,9 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Connexion — Bride vola" },
-      { name: "description", content: "Connectez-vous à votre compte Bride vola avec Google, Lovable ou email." },
+      { name: "description", content: "Connectez-vous à votre compte Bride vola avec Google ou email." },
       { property: "og:title", content: "Connexion — Bride vola" },
-      { property: "og:description", content: "Connectez-vous à votre compte Bride vola avec Google, Lovable ou email." },
+      { property: "og:description", content: "Connectez-vous à votre compte Bride vola avec Google ou email." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -65,7 +64,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
-  const [busy, setBusy] = useState<"email" | "google" | "lovable" | null>(null);
+  const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const destination = redirect ?? "/";
@@ -76,9 +75,9 @@ function AuthPage() {
     }
   }, [authLoading, destination, navigate, user]);
 
-  async function handleOAuth(provider: "google" | "lovable") {
+  async function handleGoogleAuth() {
     triggerAppleFeedback("tap");
-    setBusy(provider);
+    setBusy("google");
     setNotice(null);
     try {
       if (redirect) {
@@ -86,7 +85,7 @@ function AuthPage() {
       } else {
         window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
       }
-      const result = await lovable.auth.signInWithOAuth(provider, {
+      const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
       });
       if (result.error) {
@@ -183,29 +182,16 @@ function AuthPage() {
       <div className="apple-card rounded-[1.75rem] p-5">
         {mode !== "forgot" ? (
           <>
-            <div className="space-y-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy !== null}
-                onClick={() => handleOAuth("google")}
-                className="apple-pressable apple-google-button h-11 w-full justify-center rounded-2xl"
-              >
-                <GoogleGLogo />
-                <span>{busy === "google" ? "Connexion à Google..." : "Continuer avec Google"}</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy !== null}
-                onClick={() => handleOAuth("lovable")}
-                className="apple-pressable h-11 w-full justify-center gap-2.5 rounded-2xl border-border bg-card text-[14px] font-medium text-foreground hover:bg-secondary/60"
-              >
-                <LovableMark className="h-[18px] w-[18px] shrink-0" />
-                <span>{busy === "lovable" ? "Connexion à Lovable..." : "Continuer avec Lovable"}</span>
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={handleGoogleAuth}
+              className="apple-pressable apple-google-button h-11 w-full justify-center rounded-2xl"
+            >
+              <GoogleGLogo />
+              <span>{busy === "google" ? "Connexion à Google..." : "Continuer avec Google"}</span>
+            </Button>
 
             <div className="my-5 flex items-center gap-3">
               <div className="h-[0.5px] flex-1 bg-border" />

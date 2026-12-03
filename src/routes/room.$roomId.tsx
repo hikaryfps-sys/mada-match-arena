@@ -48,7 +48,7 @@ function RoomArenaPage() {
 
   const pushStateToIframe = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
-    if (!win || !room || !user) return;
+    if (!win || !room || !user || !data) return;
     win.postMessage(
       {
         type: "STATE_UPDATE",
@@ -58,10 +58,18 @@ function RoomArenaPage() {
         status: room.statut,
         winnerId: room.winner_id,
         endReason: room.end_reason,
+        roomId: room.id,
+        inviteCode: room.invite_code,
+        turnDeadline: room.turn_deadline,
+        gameSlug: game?.slug ?? null,
+        players: {
+          player1: data.player1,
+          player2: data.player2,
+        },
       },
       window.location.origin,
     );
-  }, [room, user]);
+  }, [data, game?.slug, room, user]);
 
   useEffect(() => {
     pushStateToIframe();
@@ -115,7 +123,7 @@ function RoomArenaPage() {
       if (ev.origin !== window.location.origin || ev.source !== iframeRef.current?.contentWindow) return;
       const msg = ev.data as Record<string, unknown> | null;
       if (!msg) return;
-      if (msg["type"] === "IFRAME_READY") {
+      if (msg["type"] === "IFRAME_READY" || msg["type"] === "GAME_READY") {
         pushStateToIframe();
         return;
       }
