@@ -15,6 +15,13 @@
       "when": 1796299063548,
       "tag": "0001_enhance_oauth_profile_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796355816941,
+      "tag": "0002_economy_stakes_4p_ludo_and_bots",
+      "breakpoints": true
     }
   ]
 }

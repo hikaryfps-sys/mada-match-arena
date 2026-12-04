@@ -22,11 +22,14 @@ export type Database = {
           description: string
           icone: string
           id: string
+          max_players: number
+          min_stake: number
           mode: string
           nom: string
           slug: string
           sort_order: number
           url_html: string
+          win_reward_label: string
         }
         ComputedFields: never
         Insert: {
@@ -36,11 +39,14 @@ export type Database = {
           description?: string
           icone?: string
           id?: string
+          max_players?: number
+          min_stake?: number
           mode?: string
           nom: string
           slug: string
           sort_order?: number
           url_html: string
+          win_reward_label?: string
         }
         Update: {
           accent_color?: string
@@ -49,11 +55,14 @@ export type Database = {
           description?: string
           icone?: string
           id?: string
+          max_players?: number
+          min_stake?: number
           mode?: string
           nom?: string
           slug?: string
           sort_order?: number
           url_html?: string
+          win_reward_label?: string
         }
         Relationships: []
       }
@@ -99,6 +108,57 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leaderboard_bots: {
+        Row: {
+          activity_tier: string
+          avatar_url: string | null
+          bot_id: string
+          created_at: string
+          game_id: string
+          id: string
+          is_active: boolean
+          matches_count: number
+          points: number
+          username: string
+          wins: number
+        }
+        ComputedFields: never
+        Insert: {
+          activity_tier?: string
+          avatar_url?: string | null
+          bot_id: string
+          created_at?: string
+          game_id: string
+          id?: string
+          is_active?: boolean
+          matches_count?: number
+          points?: number
+          username: string
+          wins?: number
+        }
+        Update: {
+          activity_tier?: string
+          avatar_url?: string | null
+          bot_id?: string
+          created_at?: string
+          game_id?: string
+          id?: string
+          is_active?: boolean
+          matches_count?: number
+          points?: number
+          username?: string
+          wins?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leaderboard_bots_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
             referencedColumns: ["id"]
           },
         ]
@@ -280,8 +340,13 @@ export type Database = {
           is_public: boolean
           joueur1: string
           joueur2: string | null
+          max_players: number
+          payout_settled: boolean
+          player_ids: string[]
+          player_seen_at: NonNullable<Json>
           player1_seen_at: string
           player2_seen_at: string | null
+          stake: number
           statut: string
           tour_actuel: string | null
           turn_deadline: string | null
@@ -301,8 +366,13 @@ export type Database = {
           is_public?: boolean
           joueur1: string
           joueur2?: string | null
+          max_players?: number
+          payout_settled?: boolean
+          player_ids?: string[]
+          player_seen_at?: NonNullable<Json>
           player1_seen_at?: string
           player2_seen_at?: string | null
+          stake?: number
           statut?: string
           tour_actuel?: string | null
           turn_deadline?: string | null
@@ -321,8 +391,13 @@ export type Database = {
           is_public?: boolean
           joueur1?: string
           joueur2?: string | null
+          max_players?: number
+          payout_settled?: boolean
+          player_ids?: string[]
+          player_seen_at?: NonNullable<Json>
           player1_seen_at?: string
           player2_seen_at?: string | null
+          stake?: number
           statut?: string
           tour_actuel?: string | null
           turn_deadline?: string | null

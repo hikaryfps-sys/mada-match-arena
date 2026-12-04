@@ -56,8 +56,10 @@
       const rockSet = new Set((state.rocks || []).map(r => r.row + ',' + r.col));
       const crystalMap = Object.fromEntries((state.crystals || []).map(c => [c.row + ',' + c.col, c]));
 
-      document.getElementById('s1').textContent = (myId === p1 ? 'Vous' : 'J1') + ' : ' + (state.scores[p1] || 0) + ' / ' + state.targetScore;
-      document.getElementById('s2').textContent = (myId === p2 ? 'Vous' : 'J2') + ' : ' + (state.scores[p2] || 0) + ' / ' + state.targetScore;
+      const ar1 = state.earnedAr?.[p1] || 0;
+      const ar2 = state.earnedAr?.[p2] || 0;
+      document.getElementById('s1').textContent = (myId === p1 ? 'Vous' : 'J1') + ' : ' + (state.scores[p1] || 0) + '/' + state.targetScore + ' (+' + ar1 + ' Ar)';
+      document.getElementById('s2').textContent = (myId === p2 ? 'Vous' : 'J2') + ' : ' + (state.scores[p2] || 0) + '/' + state.targetScore + ' (+' + ar2 + ' Ar)';
       document.getElementById('turnLabel').textContent = status === 'terminee' ? 'Terminée' : myTurn ? 'À vous' : 'Adversaire';
       document.getElementById('info').textContent = state.lastEvent || '';
 

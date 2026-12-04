@@ -11,8 +11,12 @@ import { AppShell } from "@/components/AppShell";
 import { AppleSheet } from "@/components/AppleSheet";
 import { SoloGameModal, type GameItem } from "@/components/SoloGameModal";
 import { useAuth } from "@/hooks/use-auth";
+import { formatAriary } from "@/hooks/use-auth";
 import { APPLE_SPRING, triggerAppleFeedback } from "@/lib/apple-motion";
+import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const gamesQueryOptions = queryOptions({
   queryKey: ["games"],
@@ -42,10 +46,11 @@ function JeuxPage() {
   const createOrMatch = useServerFn(createOrMatchRoomFn);
 
   const [activeSoloGame, setActiveSoloGame] = useState<GameItem | null>(null);
-  const [multiSheetGame, setMultiSheetGame] = useState<GameItem | null>(null);
+  const [multiSheetGame, setMultiSheetGame] = useState<(GameItem & { min_stake?: number; max_players?: number; win_reward_label?: string }) | null>(null);
+  const [stakeInput, setStakeInput] = useState<string>("500");
   const [launching, setLaunching] = useState(false);
 
-  function handleOpenGame(game: GameItem) {
+  function handleOpenGame(game: GameItem & { min_stake?: number; max_players?: number; win_reward_label?: string }) {
     triggerAppleFeedback("tap");
     if (!user) {
       toast.info("Connectez-vous pour enregistrer vos scores et jouer en 1v1.");
@@ -53,6 +58,8 @@ function JeuxPage() {
       return;
     }
     if (game.mode === "multiplayer") {
+      const rule = getGameEconomyRule(game.slug);
+      setStakeInput(String(Math.max(rule.minStake, game.min_stake ?? 0)));
       setMultiSheetGame(game);
     } else {
       setActiveSoloGame(game);
@@ -61,16 +68,23 @@ function JeuxPage() {
 
   async function handleStartMultiplayer(mode: "matchmaking" | "private") {
     if (!multiSheetGame) return;
+    const rule = getGameEconomyRule(multiSheetGame.slug);
+    const minStake = Math.max(rule.minStake, multiSheetGame.min_stake ?? 0);
+    const parsedStake = Number(stakeInput);
+    if (!Number.isInteger(parsedStake) || parsedStake < minStake) {
+      toast.error(`Mise minimum pour ${multiSheetGame.nom} : ${formatAriary(minStake)}.`);
+      return;
+    }
     setLaunching(true);
     try {
       const res = await createOrMatch({
-        data: { gameId: multiSheetGame.id, mode, turnSeconds: 30 },
+        data: { gameId: multiSheetGame.id, mode, turnSeconds: 30, stake: parsedStake },
       });
       setMultiSheetGame(null);
       toast.success(
         res.matched
-          ? "Adversaire trouvé ! La partie commence."
-          : `Salon créé · Code : ${res.inviteCode}`,
+          ? "Salon complet ! La partie commence."
+          : `Salon ouvert · Code : ${res.inviteCode}`,
       );
       navigate({ to: "/room/$roomId", params: { roomId: res.roomId } });
     } catch (err) {
@@ -109,7 +123,7 @@ function JeuxPage() {
                       : "bg-secondary text-secondary-foreground"
                   }`}
                 >
-                  {game.mode === "multiplayer" ? "1v1" : "Solo"}
+                  {game.mode === "multiplayer" ? ((game.max_players ?? 2) > 2 ? `${game.max_players}J` : "1v1") : "Solo"}
                 </span>
               </div>
               <h2 className="mt-3 text-base font-semibold tracking-tight text-foreground">
@@ -120,7 +134,13 @@ function JeuxPage() {
               </p>
             </div>
             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-primary">
-              <span>{game.mode === "multiplayer" ? "Jouer 1v1" : "Jouer"}</span>
+              <span>
+                {game.mode === "multiplayer" && (game.min_stake ?? 0) > 0
+                  ? `Mise ${formatAriary(game.min_stake ?? 0)}`
+                  : game.mode === "multiplayer"
+                    ? "Jouer"
+                    : "Jouer"}
+              </span>
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-primary">
                 {game.mode === "multiplayer" ? (
                   <Swords className="h-3.5 w-3.5" />
@@ -143,12 +163,39 @@ function JeuxPage() {
         title={
           <span className="flex items-center gap-2">
             <span className="text-2xl">{multiSheetGame?.icone}</span>
-            <span>{multiSheetGame?.nom} · Duel 1v1</span>
+            <span>
+              {multiSheetGame?.nom} · {(multiSheetGame?.max_players ?? 2) > 2 ? `${multiSheetGame?.max_players} joueurs` : "Duel 1v1"}
+            </span>
           </span>
         }
-        description="Règles validées côté serveur en temps réel. Glissez vers le bas pour fermer."
+        description={
+          multiSheetGame
+            ? `${getGameEconomyRule(multiSheetGame.slug).rewardSummary} · Mise min. ${formatAriary(getGameEconomyRule(multiSheetGame.slug).minStake)}.`
+            : "Règles validées côté serveur en temps réel."
+        }
       >
         <div className="mt-2 space-y-2.5 pb-1">
+          {multiSheetGame ? (
+            <div className="space-y-1.5 rounded-2xl bg-secondary/50 p-3">
+              <div className="flex items-center justify-between text-xs">
+                <Label htmlFor="sheet-stake">Mise (Ar)</Label>
+                <span className="apple-numeric font-semibold text-primary">
+                  {multiSheetGame.slug === "dune-rush"
+                    ? "+2 Ar / pièce · Gain " + formatAriary(calculateWinPayout(multiSheetGame.slug, Number(stakeInput) || 0))
+                    : "Gain : " + formatAriary(calculateWinPayout(multiSheetGame.slug, Number(stakeInput) || 0))}
+                </span>
+              </div>
+              <Input
+                id="sheet-stake"
+                type="number"
+                inputMode="numeric"
+                min={getGameEconomyRule(multiSheetGame.slug).minStake}
+                value={stakeInput}
+                onChange={(e) => setStakeInput(e.target.value)}
+                className="apple-numeric h-10 rounded-xl bg-card"
+              />
+            </div>
+          ) : null}
           <Button
             disabled={launching}
             onPointerDown={() => triggerAppleFeedback("tap")}

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getMyProfileAndWalletFn, requestDepositFn, requestWithdrawalFn } from "@/lib/wallet.functions";
+import { MIN_DEPOSIT_AR, MIN_WITHDRAWAL_AR } from "@/lib/economy";
 import { useAuth, formatAriary } from "@/hooks/use-auth";
 import { triggerAppleFeedback } from "@/lib/apple-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -82,6 +83,14 @@ function PortefeuillePage() {
     const parsedAmount = Number(amount);
     if (!Number.isInteger(parsedAmount) || parsedAmount <= 0) {
       toast.error("Veuillez saisir un montant entier positif.");
+      return;
+    }
+    if (modal === "depot" && parsedAmount < MIN_DEPOSIT_AR) {
+      toast.error(`Dépôt minimum : ${formatAriary(MIN_DEPOSIT_AR)}.`);
+      return;
+    }
+    if (modal === "retrait" && parsedAmount < MIN_WITHDRAWAL_AR) {
+      toast.error(`Retrait minimum : ${formatAriary(MIN_WITHDRAWAL_AR)}.`);
       return;
     }
     setBusy(true);
@@ -225,8 +234,8 @@ function PortefeuillePage() {
         title={modal === "depot" ? "Nouveau dépôt" : "Demande de retrait"}
         description={
           modal === "depot"
-            ? "Sélectionnez votre opérateur et indiquez la référence du transfert."
-            : `Solde disponible : ${formatAriary(balance)}. Validé par l'équipe admin.`
+            ? `Dépôt minimum : ${formatAriary(MIN_DEPOSIT_AR)}. Indiquez la référence du transfert.`
+            : `Retrait minimum : ${formatAriary(MIN_WITHDRAWAL_AR)} · Solde : ${formatAriary(balance)}.`
         }
       >
         <form onSubmit={handleSubmit} className="mt-2 space-y-4 pb-1">
@@ -250,14 +259,16 @@ function PortefeuillePage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="tx-amount">Montant (Ar)</Label>
+            <Label htmlFor="tx-amount">
+              Montant (Ar) · min. {modal === "depot" ? formatAriary(MIN_DEPOSIT_AR) : formatAriary(MIN_WITHDRAWAL_AR)}
+            </Label>
             <Input
               id="tx-amount"
               type="number"
               inputMode="numeric"
-              min={modal === "depot" ? 100 : 500}
+              min={modal === "depot" ? MIN_DEPOSIT_AR : MIN_WITHDRAWAL_AR}
               required
-              placeholder="Ex : 5000"
+              placeholder={modal === "depot" ? "Min. 1000" : "Min. 2000"}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className="apple-numeric h-11 rounded-2xl bg-secondary/50"

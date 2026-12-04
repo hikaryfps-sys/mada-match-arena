@@ -1,4 +1,5 @@
 import type { EngineStepResult } from "./chess.server";
+import { DUNE_RUSH_PIECE_BONUS_AR } from "../economy";
 
 export const DUNE_GRID_SIZE = 7;
 export const DUNE_TARGET_SCORE = 10;
@@ -23,6 +24,8 @@ export interface DuneRushState {
   player2: string;
   positions: Record<string, GridPos>;
   scores: Record<string, number>;
+  piecesCollected: Record<string, number>;
+  earnedAr: Record<string, number>;
   rocks: GridPos[];
   crystals: SpiceCrystal[];
   turnCount: number;
@@ -87,11 +90,19 @@ export function createInitialDuneRushState(player1Id: string, player2Id: string)
       [player1Id]: 0,
       [player2Id]: 0,
     },
+    piecesCollected: {
+      [player1Id]: 0,
+      [player2Id]: 0,
+    },
+    earnedAr: {
+      [player1Id]: 0,
+      [player2Id]: 0,
+    },
     rocks: DEFAULT_ROCKS,
     crystals,
     turnCount: 0,
     maxTurns: DUNE_MAX_TURNS,
-    lastEvent: "Collectez 10 points de cristaux d'épice pour gagner !",
+    lastEvent: `Collectez les pièces (+${DUNE_RUSH_PIECE_BONUS_AR} Ar / pièce) · 10 pts pour gagner !`,
   };
 }
 
@@ -143,14 +154,20 @@ export function applyDuneRushIntent(
 
   const nextPositions = { ...state.positions, [playerId]: { row, col } };
   const nextScores = { ...state.scores };
+  const nextPiecesCollected = { ...(state.piecesCollected ?? { [state.player1]: 0, [state.player2]: 0 }) };
+  const nextEarnedAr = { ...(state.earnedAr ?? { [state.player1]: 0, [state.player2]: 0 }) };
   let crystals = [...state.crystals];
   let gained = 0;
+  let bonusAr = 0;
 
   const hitIdx = crystals.findIndex((c) => c.row === row && c.col === col);
   if (hitIdx !== -1) {
     const hit = crystals[hitIdx]!;
     gained = hit.value;
+    bonusAr = DUNE_RUSH_PIECE_BONUS_AR;
     nextScores[playerId] = (nextScores[playerId] ?? 0) + gained;
+    nextPiecesCollected[playerId] = (nextPiecesCollected[playerId] ?? 0) + 1;
+    nextEarnedAr[playerId] = (nextEarnedAr[playerId] ?? 0) + bonusAr;
     crystals.splice(hitIdx, 1);
 
     const occupied = new Set<string>([
@@ -195,7 +212,7 @@ export function applyDuneRushIntent(
       ? "Fin des 40 tours : égalité parfaite !"
       : `Victoire avec ${Math.max(myScore, oppScore)} points d'épice !`
     : gained > 0
-      ? `+${gained} pt${gained > 1 ? "s" : ""} d'épice collecté${gained > 1 ? "s" : ""} !`
+      ? `Pièce récupérée : +${gained} pt${gained > 1 ? "s" : ""} et +${bonusAr} Ar !`
       : `Déplacement vers (${row + 1}, ${col + 1}).`;
 
   return {
@@ -203,6 +220,8 @@ export function applyDuneRushIntent(
       ...state,
       positions: nextPositions,
       scores: nextScores,
+      piecesCollected: nextPiecesCollected,
+      earnedAr: nextEarnedAr,
       crystals,
       turnCount: nextTurnCount,
       lastEvent,
@@ -211,6 +230,6 @@ export function applyDuneRushIntent(
     finished,
     winnerId,
     endReason,
-    moveRecord: { action: "move", from: myPos, to: { row, col }, gained },
+    moveRecord: { action: "move", from: myPos, to: { row, col }, gained, bonusAr },
   };
 }

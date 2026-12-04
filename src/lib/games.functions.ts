@@ -26,7 +26,7 @@ export const listGamesFn = createServerFn({ method: "GET" }).handler(async () =>
   const supabasePublic = createPublicSupabase();
   const { data, error } = await supabasePublic
     .from("games")
-    .select("id, slug, nom, icone, url_html, description, mode, accent_color, actif, sort_order")
+    .select("id, slug, nom, icone, url_html, description, mode, accent_color, actif, sort_order, min_stake, max_players, win_reward_label")
     .eq("actif", true)
     .order("sort_order", { ascending: true });
   if (error) throw new Error("Impossible de charger les jeux.");

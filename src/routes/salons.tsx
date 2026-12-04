@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { listGamesFn } from "@/lib/games.functions";
 import { createOrMatchRoomFn, joinRoomByCodeFn, listRoomsFn } from "@/lib/rooms.functions";
-import { useAuth, triggerHaptic } from "@/hooks/use-auth";
+import { useAuth, triggerHaptic, formatAriary } from "@/hooks/use-auth";
+import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/salons")({
@@ -38,6 +39,7 @@ function SalonsPage() {
 
   const [selectedGameId, setSelectedGameId] = useState<string>("");
   const [turnSeconds, setTurnSeconds] = useState<number>(30);
+  const [stake, setStake] = useState<number>(500);
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -48,6 +50,10 @@ function SalonsPage() {
 
   const multiGames = games.filter((g) => g.mode === "multiplayer");
   const activeGameId = selectedGameId || multiGames[0]?.id || "";
+  const activeGame = multiGames.find((g) => g.id === activeGameId) ?? multiGames[0] ?? null;
+  const activeRule = activeGame ? getGameEconomyRule(activeGame.slug) : null;
+  const minStake = activeGame ? Math.max(activeRule?.minStake ?? 0, activeGame.min_stake ?? 0) : 0;
+  const effectiveStake = Math.max(minStake, stake);
 
   const { data: roomsData } = useQuery({
     queryKey: ["rooms-lobby", user?.id],
@@ -70,12 +76,16 @@ function SalonsPage() {
   }, [queryClient, user]);
 
   async function handleCreate(mode: "matchmaking" | "private") {
-    if (!activeGameId) return;
+    if (!activeGameId || !activeGame) return;
+    if (stake < minStake) {
+      toast.error(`Mise minimum pour ${activeGame.nom} : ${formatAriary(minStake)}.`);
+      return;
+    }
     setBusy(true);
     triggerHaptic(12);
     try {
-      const res = await createOrMatch({ data: { gameId: activeGameId, mode, turnSeconds } });
-      toast.success(res.matched ? "Adversaire trouvé !" : `Salon ouvert · Code ${res.inviteCode}`);
+      const res = await createOrMatch({ data: { gameId: activeGameId, mode, turnSeconds, stake } });
+      toast.success(res.matched ? "Salon complet ! La partie démarre." : `Salon ouvert · Code ${res.inviteCode}`);
       navigate({ to: "/room/$roomId", params: { roomId: res.roomId } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur lors de la création du salon.");
@@ -138,13 +148,17 @@ function SalonsPage() {
     <AppShell title="Salons 1v1" subtitle="Matchmaking automatique ou code d'invitation">
       <div className="space-y-5">
         <section className="apple-card rounded-3xl p-4">
-          <h2 className="apple-section-title">Nouvelle partie 1v1</h2>
+          <h2 className="apple-section-title">Nouvelle partie</h2>
           <div className="mt-3 grid grid-cols-3 gap-2">
             {multiGames.map((g) => (
               <button
                 key={g.id}
                 type="button"
-                onClick={() => setSelectedGameId(g.id)}
+                onClick={() => {
+                  setSelectedGameId(g.id);
+                  const r = getGameEconomyRule(g.slug);
+                  setStake(Math.max(r.minStake, g.min_stake ?? 0));
+                }}
                 className={`apple-pressable flex flex-col items-center gap-1 rounded-2xl border p-3 text-xs font-semibold transition-all ${
                   activeGameId === g.id
                     ? "border-primary bg-accent text-accent-foreground"
@@ -153,9 +167,41 @@ function SalonsPage() {
               >
                 <span className="text-2xl">{g.icone}</span>
                 <span className="truncate">{g.nom}</span>
+                <span className="apple-numeric text-[10px] font-medium text-muted-foreground">
+                  {g.max_players ?? 2}J · {formatAriary(g.min_stake ?? 0)}
+                </span>
               </button>
             ))}
           </div>
+
+          {activeGame && activeRule ? (
+            <div className="mt-3 space-y-2 rounded-2xl bg-secondary/70 p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-muted-foreground">
+                  Mise ({activeRule.maxPlayers} joueurs · min. {formatAriary(minStake)})
+                </span>
+                <span className="apple-numeric font-bold text-primary">
+                  {activeGame.slug === "dune-rush"
+                    ? `+2 Ar / pièce · ${formatAriary(calculateWinPayout(activeGame.slug, effectiveStake))}`
+                    : `Gain : ${formatAriary(calculateWinPayout(activeGame.slug, effectiveStake))}`}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {[minStake, minStake * 2, minStake * 4].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setStake(preset)}
+                    className={`apple-numeric flex-1 rounded-xl py-1.5 font-semibold ${
+                      stake === preset ? "bg-card text-primary shadow-xs" : "text-muted-foreground"
+                    }`}
+                  >
+                    {formatAriary(preset)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-3 flex items-center justify-between rounded-2xl bg-secondary/70 px-3 py-2 text-xs">
             <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
@@ -219,7 +265,9 @@ function SalonsPage() {
           ) : (
             <div className="space-y-2.5">
               {waiting.map((room) => {
-                const isOwn = room.joueur1 === user?.id;
+                const seatedCount = room.player_ids?.length ?? 1;
+                const maxP = room.max_players ?? 2;
+                const isSeated = Boolean(user && room.player_ids?.includes(user.id));
                 return (
                   <div key={room.id} className="apple-card flex items-center justify-between gap-3 rounded-2xl p-3.5">
                     <div className="flex items-center gap-3 min-w-0">
@@ -227,11 +275,11 @@ function SalonsPage() {
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold">{room.game?.nom ?? "Duel"}</div>
                         <div className="truncate text-xs text-muted-foreground">
-                          Hôte : {room.player1Profile.username} · {room.turn_seconds}s/coup
+                          {seatedCount}/{maxP} joueurs · Mise {formatAriary(room.stake ?? 0)} · {room.player1Profile.username}
                         </div>
                       </div>
                     </div>
-                    {isOwn ? (
+                    {isSeated ? (
                       <Link
                         to="/room/$roomId"
                         params={{ roomId: room.id }}

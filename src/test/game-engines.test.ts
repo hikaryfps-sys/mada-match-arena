@@ -3,6 +3,14 @@ import { applyChessMove, createInitialChessState } from "@/lib/engines/chess.ser
 import { applyLudoIntent, createInitialLudoState, LUDO_FINISH_STEP } from "@/lib/engines/ludo.server";
 import { applyDuneRushIntent, createInitialDuneRushState } from "@/lib/engines/dune-rush.server";
 import { generateMathsQuestions, gradeMathsSession, spinChouReny } from "@/lib/engines/solo.server";
+import {
+  MIN_DEPOSIT_AR,
+  MIN_WITHDRAWAL_AR,
+  DUNE_RUSH_PIECE_BONUS_AR,
+  calculateWinPayout,
+  calculateDuneRushPieceBonus,
+  getGameEconomyRule,
+} from "@/lib/economy";
 
 describe("Échecs — moteur serveur chess.js", () => {
   it("valide un coup légal et refuse un coup illégal ou hors tour", () => {
@@ -93,6 +101,21 @@ describe("Ludo — moteur serveur", () => {
     expect(win.finished).toBe(true);
     expect(win.winnerId).toBe("p1");
   });
+
+  it("gère une partie Ludo à 4 joueurs avec rotation des tours et captures", () => {
+    const init4 = createInitialLudoState(["p1", "p2", "p3", "p4"]);
+    expect(init4.players).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(init4.offsets).toEqual({ p1: 0, p2: 13, p3: 26, p4: 39 });
+
+    const r1 = applyLudoIntent(init4, "p1", "p1", { action: "roll" }, 2);
+    expect(r1.nextTurn).toBe("p2");
+    const r2 = applyLudoIntent(r1.nextState, "p2", "p2", { action: "roll" }, 2);
+    expect(r2.nextTurn).toBe("p3");
+    const r3 = applyLudoIntent(r2.nextState, "p3", "p3", { action: "roll" }, 2);
+    expect(r3.nextTurn).toBe("p4");
+    const r4 = applyLudoIntent(r3.nextState, "p4", "p4", { action: "roll" }, 2);
+    expect(r4.nextTurn).toBe("p1");
+  });
 });
 
 describe("Dune Rush — moteur serveur 7x7", () => {
@@ -117,6 +140,32 @@ describe("Dune Rush — moteur serveur 7x7", () => {
     expect(victory.finished).toBe(true);
     expect(victory.winnerId).toBe("p1");
     expect(victory.nextState.scores["p1"]).toBe(10);
+    expect(victory.nextState.piecesCollected["p1"]).toBe(1);
+    expect(victory.nextState.earnedAr["p1"]).toBe(2);
+    expect(victory.moveRecord["bonusAr"]).toBe(2);
+  });
+});
+
+describe("Règles financières Bride vola", () => {
+  it("impose dépôt min 1000 Ar, retrait min 2000 Ar et gains Ludo / Échecs / Dune Rush", () => {
+    expect(MIN_DEPOSIT_AR).toBe(1000);
+    expect(MIN_WITHDRAWAL_AR).toBe(2000);
+    expect(DUNE_RUSH_PIECE_BONUS_AR).toBe(2);
+
+    const ludo = getGameEconomyRule("ludo");
+    expect(ludo.minStake).toBe(500);
+    expect(ludo.maxPlayers).toBe(4);
+    expect(calculateWinPayout("ludo", 500)).toBe(1500);
+
+    const chess = getGameEconomyRule("chess");
+    expect(chess.minStake).toBe(500);
+    expect(chess.maxPlayers).toBe(2);
+    expect(calculateWinPayout("chess", 500)).toBe(1000);
+
+    const dune = getGameEconomyRule("dune-rush");
+    expect(dune.minStake).toBe(200);
+    expect(dune.pieceBonusAr).toBe(2);
+    expect(calculateDuneRushPieceBonus(5)).toBe(10);
   });
 });
 

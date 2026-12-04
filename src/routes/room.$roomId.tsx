@@ -6,7 +6,8 @@ import { ArrowLeft, Copy, Flag, Handshake, Clock, Trophy, Trash2 } from "lucide-
 import { toast } from "sonner";
 import { getRoomDetailsFn, roomControlFn, sendRoomMoveFn } from "@/lib/rooms.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, triggerHaptic } from "@/hooks/use-auth";
+import { useAuth, triggerHaptic, formatAriary } from "@/hooks/use-auth";
+import { calculateWinPayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/room/$roomId")({
@@ -62,9 +63,12 @@ function RoomArenaPage() {
         inviteCode: room.invite_code,
         turnDeadline: room.turn_deadline,
         gameSlug: game?.slug ?? null,
+        stake: room.stake ?? 0,
+        maxPlayers: room.max_players ?? 2,
         players: {
           player1: data.player1,
           player2: data.player2,
+          list: data.players ?? [],
         },
       },
       window.location.origin,
@@ -173,6 +177,9 @@ function RoomArenaPage() {
 
   const isMyTurn = room.statut === "en_cours" && room.tour_actuel === user?.id;
   const oppOfferedDraw = Boolean(room.draw_offered_by && room.draw_offered_by !== user?.id);
+  const seatedPlayers = data.players ?? [data.player1, ...(data.player2 ? [data.player2] : [])];
+  const maxPlayers = room.max_players ?? 2;
+  const winPayout = calculateWinPayout(game.slug, room.stake ?? 0);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
@@ -189,7 +196,9 @@ function RoomArenaPage() {
             {game.icone} {game.nom}
           </div>
           <div className="truncate text-[11px] text-muted-foreground">
-            {data.player1.username} vs {data.player2?.username ?? "En attente..."}
+            {maxPlayers > 2
+              ? `${seatedPlayers.length}/${maxPlayers} joueurs · Mise ${formatAriary(room.stake ?? 0)}`
+              : `${data.player1.username} vs ${data.player2?.username ?? "En attente..."} · ${formatAriary(room.stake ?? 0)}`}
           </div>
         </div>
         {room.statut === "en_cours" ? (
@@ -211,10 +220,22 @@ function RoomArenaPage() {
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
           <div className="apple-card w-full max-w-sm rounded-3xl p-6">
             <div className="text-4xl">{game.icone}</div>
-            <h2 className="apple-section-title mt-3">En attente d'un adversaire</h2>
+            <h2 className="apple-section-title mt-3">
+              En attente ({seatedPlayers.length}/{maxPlayers} joueurs)
+            </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Partagez ce code à un autre compte pour démarrer la partie automatiquement.
+              Mise : {formatAriary(room.stake ?? 0)} ·{" "}
+              {game.slug === "dune-rush"
+                ? `+2 Ar / pièce · Gain ${formatAriary(winPayout)}`
+                : `Gain 1er arrivé : ${formatAriary(winPayout)}`}
             </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {seatedPlayers.map((pl) => (
+                <span key={pl.id} className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
+                  {pl.username}
+                </span>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -254,7 +275,9 @@ function RoomArenaPage() {
                   {room.winner_id === null
                     ? "Égalité"
                     : room.winner_id === user?.id
-                      ? "Victoire !"
+                      ? winPayout > 0
+                        ? `Victoire ! +${formatAriary(winPayout)}`
+                        : "Victoire !"
                       : "Défaite"}
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
