@@ -169,6 +169,7 @@ export type Database = {
           game_id: string
           id: string
           metadata: NonNullable<Json>
+          participant_ids: string[]
           player1_id: string
           player2_id: string | null
           result: string
@@ -183,6 +184,7 @@ export type Database = {
           game_id: string
           id?: string
           metadata?: NonNullable<Json>
+          participant_ids?: string[]
           player1_id: string
           player2_id?: string | null
           result: string
@@ -196,6 +198,7 @@ export type Database = {
           game_id?: string
           id?: string
           metadata?: NonNullable<Json>
+          participant_ids?: string[]
           player1_id?: string
           player2_id?: string | null
           result?: string
@@ -341,6 +344,7 @@ export type Database = {
           joueur1: string
           joueur2: string | null
           max_players: number
+          payout_ar: number
           payout_settled: boolean
           player_ids: string[]
           player_seen_at: NonNullable<Json>
@@ -367,6 +371,7 @@ export type Database = {
           joueur1: string
           joueur2?: string | null
           max_players?: number
+          payout_ar?: number
           payout_settled?: boolean
           player_ids?: string[]
           player_seen_at?: NonNullable<Json>
@@ -392,6 +397,7 @@ export type Database = {
           joueur1?: string
           joueur2?: string | null
           max_players?: number
+          payout_ar?: number
           payout_settled?: boolean
           player_ids?: string[]
           player_seen_at?: NonNullable<Json>
@@ -573,6 +579,130 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_room_step: {
+        Args: {
+          p_expected: Json
+          p_finished: boolean
+          p_next: string
+          p_reason: string
+          p_record: Json
+          p_room: string
+          p_state: Json
+          p_user: string
+          p_winner: string
+        }
+        Returns: {
+          created_at: string
+          draw_offered_by: string | null
+          end_reason: string | null
+          etat_json: NonNullable<Json>
+          game_id: string
+          id: string
+          invite_code: string
+          is_public: boolean
+          joueur1: string
+          joueur2: string | null
+          max_players: number
+          payout_ar: number
+          payout_settled: boolean
+          player_ids: string[]
+          player_seen_at: NonNullable<Json>
+          player1_seen_at: string
+          player2_seen_at: string | null
+          stake: number
+          statut: string
+          tour_actuel: string | null
+          turn_deadline: string | null
+          turn_seconds: number
+          updated_at: string
+          winner_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rooms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      control_staked_room: {
+        Args: { p_action: string; p_room: string; p_user: string }
+        Returns: {
+          created_at: string
+          draw_offered_by: string | null
+          end_reason: string | null
+          etat_json: NonNullable<Json>
+          game_id: string
+          id: string
+          invite_code: string
+          is_public: boolean
+          joueur1: string
+          joueur2: string | null
+          max_players: number
+          payout_ar: number
+          payout_settled: boolean
+          player_ids: string[]
+          player_seen_at: NonNullable<Json>
+          player1_seen_at: string
+          player2_seen_at: string | null
+          stake: number
+          statut: string
+          tour_actuel: string | null
+          turn_deadline: string | null
+          turn_seconds: number
+          updated_at: string
+          winner_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rooms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_staked_room: {
+        Args: {
+          p_code: string
+          p_game: string
+          p_payout: number
+          p_public: boolean
+          p_seconds: number
+          p_stake: number
+          p_user: string
+        }
+        Returns: {
+          created_at: string
+          draw_offered_by: string | null
+          end_reason: string | null
+          etat_json: NonNullable<Json>
+          game_id: string
+          id: string
+          invite_code: string
+          is_public: boolean
+          joueur1: string
+          joueur2: string | null
+          max_players: number
+          payout_ar: number
+          payout_settled: boolean
+          player_ids: string[]
+          player_seen_at: NonNullable<Json>
+          player1_seen_at: string
+          player2_seen_at: string | null
+          stake: number
+          statut: string
+          tour_actuel: string | null
+          turn_deadline: string | null
+          turn_seconds: number
+          updated_at: string
+          winner_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rooms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      finish_room_economy: { Args: { p_room: string }; Returns: undefined }
       get_leaderboard: {
         Args: { p_game_id?: string; p_period?: string }
         Returns: {
@@ -591,6 +721,76 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      join_staked_room: {
+        Args: {
+          p_expected: string[]
+          p_room: string
+          p_state: Json
+          p_user: string
+        }
+        Returns: {
+          created_at: string
+          draw_offered_by: string | null
+          end_reason: string | null
+          etat_json: NonNullable<Json>
+          game_id: string
+          id: string
+          invite_code: string
+          is_public: boolean
+          joueur1: string
+          joueur2: string | null
+          max_players: number
+          payout_ar: number
+          payout_settled: boolean
+          player_ids: string[]
+          player_seen_at: NonNullable<Json>
+          player1_seen_at: string
+          player2_seen_at: string | null
+          stake: number
+          statut: string
+          tour_actuel: string | null
+          turn_deadline: string | null
+          turn_seconds: number
+          updated_at: string
+          winner_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rooms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      request_wallet_operation: {
+        Args: {
+          p_amount: number
+          p_kind: string
+          p_phone: string
+          p_provider: string
+          p_reference: string
+          p_user: string
+        }
+        Returns: {
+          admin_note: string | null
+          amount: number
+          created_at: string
+          id: string
+          phone: string | null
+          provider: string | null
+          reference: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          statut: string
+          type: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

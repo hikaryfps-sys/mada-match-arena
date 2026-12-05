@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database, Json } from "@/integrations/supabase/types";
-import { getGameEconomyRule } from "@/lib/economy";
+import type { Json } from "@/integrations/supabase/types";
+import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
 
 function generateInviteCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -14,57 +14,6 @@ function generateInviteCode(): string {
 function getRoomPlayerIds(room: { joueur1: string; joueur2: string | null; player_ids?: string[] | null }): string[] {
   if (Array.isArray(room.player_ids) && room.player_ids.length > 0) return room.player_ids;
   return [room.joueur1, ...(room.joueur2 ? [room.joueur2] : [])];
-}
-
-async function debitStakeOrThrow(
-  supabaseAdmin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"],
-  userId: string,
-  stake: number,
-  reference: string,
-) {
-  if (stake <= 0) return;
-  const { data: profile } = await supabaseAdmin.from("profiles").select("balance").eq("id", userId).single();
-  if (!profile || profile.balance < stake) {
-    throw new Error(`Solde insuffisant (mise requise : ${stake} Ar). Effectuez un dépôt dans votre Portefeuille.`);
-  }
-  const { data: debited } = await supabaseAdmin
-    .from("profiles")
-    .update({ balance: profile.balance - stake })
-    .eq("id", userId)
-    .gte("balance", stake)
-    .select("balance")
-    .maybeSingle();
-  if (!debited) {
-    throw new Error(`Solde insuffisant (mise requise : ${stake} Ar).`);
-  }
-  await supabaseAdmin.from("transactions").insert({
-    user_id: userId,
-    type: "mise",
-    provider: "jeu",
-    amount: stake,
-    reference,
-    statut: "valide",
-  });
-}
-
-async function refundStake(
-  supabaseAdmin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"],
-  userId: string,
-  stake: number,
-  reference: string,
-) {
-  if (stake <= 0) return;
-  const { data: profile } = await supabaseAdmin.from("profiles").select("balance").eq("id", userId).single();
-  if (!profile) return;
-  await supabaseAdmin.from("profiles").update({ balance: profile.balance + stake }).eq("id", userId);
-  await supabaseAdmin.from("transactions").insert({
-    user_id: userId,
-    type: "gain",
-    provider: "jeu",
-    amount: stake,
-    reference,
-    statut: "valide",
-  });
 }
 
 export const listRoomsFn = createServerFn({ method: "GET" })
@@ -153,97 +102,33 @@ export const createOrMatchRoomFn = createServerFn({ method: "POST" })
 
     const rule = getGameEconomyRule(game.slug);
     const minStake = Math.max(rule.minStake, game.min_stake ?? 0);
-    const maxPlayers = Math.max(rule.maxPlayers, game.max_players ?? 2);
-    const stake = data.stake ?? minStake;
+        const stake = data.stake ?? minStake;
     if (stake < minStake) {
       throw new Error(`Mise minimum pour ce jeu : ${minStake} Ar.`);
     }
 
     if (data.mode === "matchmaking") {
-      const { data: candidates } = await supabaseAdmin
-        .from("rooms")
-        .select("id, invite_code, joueur1, joueur2, player_ids, max_players, stake, turn_seconds, player_seen_at")
-        .eq("game_id", game.id)
-        .eq("statut", "attente")
-        .eq("is_public", true)
-        .eq("stake", stake)
-        .order("created_at", { ascending: true })
-        .limit(10);
-
-      const openRoom = (candidates ?? []).find((r) => {
-        const pids = getRoomPlayerIds(r);
-        return !pids.includes(context.userId) && pids.length < (r.max_players || maxPlayers);
-      });
-
+      const { data: candidates } = await context.supabase.from("rooms").select("*")
+        .eq("game_id", game.id).eq("statut", "attente").eq("is_public", true)
+        .eq("stake", stake).order("created_at").limit(10);
+      const openRoom = candidates?.find((r) => !getRoomPlayerIds(r).includes(context.userId) && r.player_ids.length < r.max_players);
       if (openRoom) {
-        const prevPlayers = getRoomPlayerIds(openRoom);
-        const nextPlayers = [...prevPlayers, context.userId];
-        const targetCount = openRoom.max_players || maxPlayers;
-        const startsNow = nextPlayers.length >= targetCount;
-        const nowIso = new Date().toISOString();
-        const seenMap = {
-          ...((openRoom.player_seen_at as Record<string, string> | null) ?? {}),
-          [context.userId]: nowIso,
-        };
-
-        await debitStakeOrThrow(supabaseAdmin, context.userId, stake, `MISE-${openRoom.invite_code}`);
-
-        const patch: Database["public"]["Tables"]["rooms"]["Update"] = {
-          joueur2: openRoom.joueur2 ?? context.userId,
-          player_ids: nextPlayers,
-          player_seen_at: seenMap,
-          updated_at: nowIso,
-        };
-        if (startsNow) {
-          for (const pid of nextPlayers) seenMap[pid] = nowIso;
-          patch.statut = "en_cours";
-          patch.tour_actuel = nextPlayers[0] ?? openRoom.joueur1;
-          patch.etat_json = createInitialMultiplayerState(game.slug, nextPlayers);
-          patch.turn_deadline = new Date(Date.now() + openRoom.turn_seconds * 1000).toISOString();
-          patch.player1_seen_at = nowIso;
-          patch.player2_seen_at = nowIso;
-          patch.player_seen_at = seenMap;
-        }
-
-        const { data: updated } = await supabaseAdmin
-          .from("rooms")
-          .update(patch)
-          .eq("id", openRoom.id)
-          .eq("statut", "attente")
-          .select("id, invite_code")
-          .maybeSingle();
-
-        if (updated) {
-          return { roomId: updated.id, inviteCode: updated.invite_code, matched: startsNow };
-        }
-        await refundStake(supabaseAdmin, context.userId, stake, `REMB-${openRoom.invite_code}`);
+        const ids = getRoomPlayerIds(openRoom);
+        const { data: joined, error } = await supabaseAdmin.rpc("join_staked_room", {
+          p_user: context.userId, p_room: openRoom.id, p_expected: ids,
+          p_state: createInitialMultiplayerState(game.slug, [...ids, context.userId]),
+        });
+        if (error) throw new Error(error.message);
+        if (joined) return { roomId: joined.id, inviteCode: joined.invite_code, matched: joined.statut === "en_cours" };
       }
     }
-
     const inviteCode = generateInviteCode();
-    await debitStakeOrThrow(supabaseAdmin, context.userId, stake, `MISE-${inviteCode}`);
-    const nowIso = new Date().toISOString();
-    const { data: created, error } = await supabaseAdmin
-      .from("rooms")
-      .insert({
-        game_id: game.id,
-        invite_code: inviteCode,
-        is_public: data.mode !== "private",
-        statut: "attente",
-        joueur1: context.userId,
-        player_ids: [context.userId],
-        max_players: maxPlayers,
-        stake,
-        player_seen_at: { [context.userId]: nowIso },
-        turn_seconds: data.turnSeconds,
-      })
-      .select("id, invite_code")
-      .single();
-
-    if (error || !created) {
-      await refundStake(supabaseAdmin, context.userId, stake, `REMB-${inviteCode}`);
-      throw new Error("Impossible de créer le salon.");
-    }
+    const { data: created, error } = await supabaseAdmin.rpc("create_staked_room", {
+      p_user: context.userId, p_game: game.id, p_code: inviteCode, p_stake: stake,
+      p_public: data.mode !== "private", p_seconds: data.turnSeconds,
+      p_payout: calculateWinPayout(game.slug, stake),
+    });
+    if (error || !created) throw new Error(error?.message ?? "Impossible de créer le salon.");
     return { roomId: created.id, inviteCode: created.invite_code, matched: false };
   });
 
@@ -265,64 +150,21 @@ export const joinRoomByCodeFn = createServerFn({ method: "POST" })
     let query = supabaseAdmin
       .from("rooms")
       .select("id, game_id, invite_code, statut, joueur1, joueur2, player_ids, max_players, stake, turn_seconds, player_seen_at");
-    query = data.roomId ? query.eq("id", data.roomId) : query.eq("invite_code", data.code!.toUpperCase());
+    if (data.roomId) query = query.eq("id", data.roomId);
+    else if (data.code) query = query.eq("invite_code", data.code.toUpperCase());
+    else throw new Error("Code requis.");
     const { data: room } = await query.maybeSingle();
-
-    if (!room) throw new Error("Salon introuvable. Vérifiez le code d'invitation.");
-    const seated = getRoomPlayerIds(room);
-    if (seated.includes(context.userId)) {
-      if (room.statut === "attente") {
-        throw new Error("Un même compte ne peut pas occuper les deux places du salon.");
-      }
-      return { roomId: room.id };
-    }
-    const maxPlayers = room.max_players || 2;
-    if (room.statut !== "attente" || seated.length >= maxPlayers) {
-      throw new Error("Ce salon est déjà complet ou terminé.");
-    }
-
-    const { data: game } = await supabaseAdmin.from("games").select("slug").eq("id", room.game_id).single();
+    if (!room) throw new Error("Salon introuvable.");
+    const ids = getRoomPlayerIds(room);
+    if (ids.includes(context.userId)) return { roomId: room.id };
+    const { data: game } = await context.supabase.from("games").select("slug").eq("id", room.game_id).single();
     if (!game) throw new Error("Jeu introuvable.");
-
-    await debitStakeOrThrow(supabaseAdmin, context.userId, room.stake ?? 0, `MISE-${room.invite_code}`);
-
-    const nextPlayers = [...seated, context.userId];
-    const startsNow = nextPlayers.length >= maxPlayers;
-    const nowIso = new Date().toISOString();
-    const seenMap = {
-      ...((room.player_seen_at as Record<string, string> | null) ?? {}),
-      [context.userId]: nowIso,
-    };
-    const patch: Database["public"]["Tables"]["rooms"]["Update"] = {
-      joueur2: room.joueur2 ?? context.userId,
-      player_ids: nextPlayers,
-      player_seen_at: seenMap,
-      updated_at: nowIso,
-    };
-    if (startsNow) {
-      for (const pid of nextPlayers) seenMap[pid] = nowIso;
-      patch.statut = "en_cours";
-      patch.tour_actuel = nextPlayers[0] ?? room.joueur1;
-      patch.etat_json = createInitialMultiplayerState(game.slug, nextPlayers);
-      patch.turn_deadline = new Date(Date.now() + room.turn_seconds * 1000).toISOString();
-      patch.player1_seen_at = nowIso;
-      patch.player2_seen_at = nowIso;
-      patch.player_seen_at = seenMap;
-    }
-
-    const { data: updated, error } = await supabaseAdmin
-      .from("rooms")
-      .update(patch)
-      .eq("id", room.id)
-      .eq("statut", "attente")
-      .select("id")
-      .maybeSingle();
-
-    if (error || !updated) {
-      await refundStake(supabaseAdmin, context.userId, room.stake ?? 0, `REMB-${room.invite_code}`);
-      throw new Error("Impossible de rejoindre ce salon.");
-    }
-    return { roomId: updated.id };
+    const { data: joined, error } = await supabaseAdmin.rpc("join_staked_room", {
+      p_user: context.userId, p_room: room.id, p_expected: ids,
+      p_state: createInitialMultiplayerState(game.slug, [...ids, context.userId]),
+    });
+    if (error || !joined) throw new Error(error?.message ?? "Impossible de rejoindre ce salon.");
+    return { roomId: joined.id };
   });
 
 export const getRoomDetailsFn = createServerFn({ method: "GET" })
@@ -330,7 +172,6 @@ export const getRoomDetailsFn = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => z.object({ roomId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { finalizeRoomMatch } = await import("@/lib/match-finalize.server");
 
     const { data: room } = await supabaseAdmin.from("rooms").select("*").eq("id", data.roomId).single();
     if (!room) throw new Error("Salon introuvable.");
@@ -341,57 +182,13 @@ export const getRoomDetailsFn = createServerFn({ method: "GET" })
       throw new Error("Accès refusé à cette partie.");
     }
 
-    // Server-authoritative timeout & 30s disconnection check while 2-player game is active
     let currentRoom = room;
-    if (currentRoom.statut === "en_cours" && currentRoom.joueur2 && (currentRoom.max_players ?? 2) === 2) {
-      const nowMs = Date.now();
-      const p1Last = new Date(currentRoom.player1_seen_at).getTime();
-      const p2Last = currentRoom.player2_seen_at ? new Date(currentRoom.player2_seen_at).getTime() : nowMs;
-      const deadlineMs = currentRoom.turn_deadline ? new Date(currentRoom.turn_deadline).getTime() : nowMs + 60000;
-
-      let timedWinner: string | null = null;
-      let reason: "deconnexion" | "temps_ecoule" | null = null;
-
-      if (nowMs - p1Last > 30000 && nowMs - p2Last <= 30000) {
-        timedWinner = currentRoom.joueur2;
-        reason = "deconnexion";
-      } else if (nowMs - p2Last > 30000 && nowMs - p1Last <= 30000) {
-        timedWinner = currentRoom.joueur1;
-        reason = "deconnexion";
-      } else if (nowMs > deadlineMs && currentRoom.tour_actuel) {
-        timedWinner = currentRoom.tour_actuel === currentRoom.joueur1 ? currentRoom.joueur2 : currentRoom.joueur1;
-        reason = "temps_ecoule";
-      }
-
-      if (timedWinner && reason) {
-        const { data: closed } = await supabaseAdmin
-          .from("rooms")
-          .update({
-            statut: "terminee",
-            winner_id: timedWinner,
-            end_reason: reason,
-            tour_actuel: null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", currentRoom.id)
-          .eq("statut", "en_cours")
-          .select("*")
-          .maybeSingle();
-
-        if (closed) {
-          currentRoom = closed;
-          await finalizeRoomMatch({
-            roomId: closed.id,
-            gameId: closed.game_id,
-            stake: closed.stake,
-            player1Id: closed.joueur1,
-            player2Id: closed.joueur2,
-            playerIds: getRoomPlayerIds(closed),
-            winnerId: timedWinner,
-            endReason: reason,
-          });
-        }
-      }
+    if (isParticipant && room.statut === "en_cours") {
+      const { data: checked, error } = await supabaseAdmin.rpc("control_staked_room", {
+        p_user: context.userId, p_room: room.id, p_action: "check_time",
+      });
+      if (error) throw new Error(error.message);
+      if (checked) currentRoom = checked;
     }
 
     const { data: game } = await supabaseAdmin
@@ -440,7 +237,6 @@ export const sendRoomMoveFn = createServerFn({ method: "POST" })
     const { applyChessMove } = await import("@/lib/engines/chess.server");
     const { applyLudoIntent } = await import("@/lib/engines/ludo.server");
     const { applyDuneRushIntent } = await import("@/lib/engines/dune-rush.server");
-    const { finalizeRoomMatch } = await import("@/lib/match-finalize.server");
 
     const { data: room } = await supabaseAdmin.from("rooms").select("*").eq("id", data.roomId).single();
     if (!room) throw new Error("Salon introuvable.");
@@ -495,87 +291,13 @@ export const sendRoomMoveFn = createServerFn({ method: "POST" })
       throw new Error("Moteur de règles non pris en charge.");
     }
 
-    const { count } = await supabaseAdmin
-      .from("moves")
-      .select("id", { count: "exact", head: true })
-      .eq("room_id", room.id);
-    const nextNumero = (count ?? 0) + 1;
-
-    await supabaseAdmin.from("moves").insert({
-      room_id: room.id,
-      joueur: context.userId,
-      coup_json: step.moveRecord as NonNullable<Json>,
-      numero: nextNumero,
+    const { data: updatedRoom, error } = await supabaseAdmin.rpc("commit_room_step", {
+      p_user: context.userId, p_room: room.id, p_expected: room.etat_json,
+      p_state: step.nextState as Json, p_next: step.nextTurn,
+      p_finished: step.finished, p_winner: step.winnerId,
+      p_reason: step.endReason, p_record: step.moveRecord as Json,
     });
-
-    const nowIso = new Date().toISOString();
-    const deadline = step.finished ? null : new Date(Date.now() + room.turn_seconds * 1000).toISOString();
-    const nextSeen = {
-      ...((room.player_seen_at as Record<string, string> | null) ?? {}),
-      [context.userId]: nowIso,
-    };
-
-    const updatePayload: Database["public"]["Tables"]["rooms"]["Update"] = {
-      etat_json: step.nextState as NonNullable<Json>,
-      tour_actuel: step.nextTurn,
-      statut: step.finished ? "terminee" : "en_cours",
-      winner_id: step.winnerId,
-      end_reason: step.endReason,
-      turn_deadline: deadline,
-      draw_offered_by: null,
-      player_seen_at: nextSeen,
-      updated_at: nowIso,
-    };
-    if (room.joueur1 === context.userId) updatePayload.player1_seen_at = nowIso;
-    else if (room.joueur2 === context.userId) updatePayload.player2_seen_at = nowIso;
-
-    const { data: updatedRoom, error } = await supabaseAdmin
-      .from("rooms")
-      .update(updatePayload)
-      .eq("id", room.id)
-      .select("*")
-      .single();
-
-    if (error || !updatedRoom) throw new Error("Erreur lors de l'enregistrement du coup.");
-
-    // Dune Rush: credit +2 Ar immediately for every piece collected during play
-    const bonusAr = typeof step.moveRecord["bonusAr"] === "number" ? step.moveRecord["bonusAr"] : 0;
-    if (game.slug === "dune-rush" && bonusAr > 0) {
-      const { data: prof } = await supabaseAdmin
-        .from("profiles")
-        .select("balance")
-        .eq("id", context.userId)
-        .single();
-      if (prof) {
-        await supabaseAdmin
-          .from("profiles")
-          .update({ balance: prof.balance + bonusAr })
-          .eq("id", context.userId);
-        await supabaseAdmin.from("transactions").insert({
-          user_id: context.userId,
-          type: "gain",
-          provider: "jeu",
-          amount: bonusAr,
-          reference: `DUNE-${room.invite_code}-${nextNumero}`,
-          statut: "valide",
-        });
-      }
-    }
-
-    if (step.finished && step.endReason) {
-      await finalizeRoomMatch({
-        roomId: room.id,
-        gameId: room.game_id,
-        gameSlug: game.slug,
-        stake: room.stake,
-        player1Id: room.joueur1,
-        player2Id: room.joueur2,
-        playerIds: seated,
-        winnerId: step.winnerId,
-        endReason: step.endReason,
-      });
-    }
-
+    if (error || !updatedRoom) throw new Error(error?.message ?? "Impossible d'enregistrer le coup.");
     return { room: updatedRoom, ok: true };
   });
 
@@ -591,107 +313,9 @@ export const roomControlFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { finalizeRoomMatch } = await import("@/lib/match-finalize.server");
-
-    const { data: room } = await supabaseAdmin.from("rooms").select("*").eq("id", data.roomId).single();
-    if (!room) throw new Error("Salon introuvable.");
-    const seated = getRoomPlayerIds(room);
-    if (!seated.includes(context.userId)) {
-      throw new Error("Action non autorisée.");
-    }
-
-    const nowIso = new Date().toISOString();
-    const opponentId = room.joueur1 === context.userId ? room.joueur2 : room.joueur1;
-
-    if (data.action === "cancel_waiting") {
-      if (room.statut !== "attente" || room.joueur1 !== context.userId) {
-        throw new Error("Impossible d'annuler ce salon.");
-      }
-      for (const pid of seated) {
-        await refundStake(supabaseAdmin, pid, room.stake ?? 0, `ANNUL-${room.invite_code}`);
-      }
-      await supabaseAdmin.from("rooms").delete().eq("id", room.id).eq("statut", "attente");
-      return { ok: true };
-    }
-
-    if (data.action === "heartbeat") {
-      const seenMap = {
-        ...((room.player_seen_at as Record<string, string> | null) ?? {}),
-        [context.userId]: nowIso,
-      };
-      const patch: Database["public"]["Tables"]["rooms"]["Update"] = { player_seen_at: seenMap };
-      if (room.joueur1 === context.userId) patch.player1_seen_at = nowIso;
-      else if (room.joueur2 === context.userId) patch.player2_seen_at = nowIso;
-      await supabaseAdmin.from("rooms").update(patch).eq("id", room.id);
-      return { ok: true };
-    }
-
-    if (room.statut !== "en_cours" || seated.length < 2) {
-      throw new Error("La partie n'est pas active.");
-    }
-
-    if (data.action === "resign") {
-      const others = seated.filter((pid) => pid !== context.userId);
-      const winnerId = others[0] ?? opponentId;
-      if (!winnerId) throw new Error("Impossible de déterminer le gagnant.");
-      await supabaseAdmin
-        .from("rooms")
-        .update({
-          statut: "terminee",
-          winner_id: winnerId,
-          end_reason: "abandon",
-          tour_actuel: null,
-          updated_at: nowIso,
-        })
-        .eq("id", room.id);
-      await finalizeRoomMatch({
-        roomId: room.id,
-        gameId: room.game_id,
-        stake: room.stake,
-        player1Id: room.joueur1,
-        player2Id: room.joueur2,
-        playerIds: seated,
-        winnerId,
-        endReason: "abandon",
-      });
-      return { ok: true };
-    }
-
-    if (data.action === "offer_draw") {
-      await supabaseAdmin
-        .from("rooms")
-        .update({ draw_offered_by: context.userId, updated_at: nowIso })
-        .eq("id", room.id);
-      return { ok: true };
-    }
-
-    if (data.action === "accept_draw") {
-      if (!room.draw_offered_by || room.draw_offered_by === context.userId) {
-        throw new Error("Aucune proposition d'égalité de l'adversaire.");
-      }
-      await supabaseAdmin
-        .from("rooms")
-        .update({
-          statut: "terminee",
-          winner_id: null,
-          end_reason: "egalite",
-          tour_actuel: null,
-          draw_offered_by: null,
-          updated_at: nowIso,
-        })
-        .eq("id", room.id);
-      await finalizeRoomMatch({
-        roomId: room.id,
-        gameId: room.game_id,
-        stake: room.stake,
-        player1Id: room.joueur1,
-        player2Id: room.joueur2,
-        playerIds: seated,
-        winnerId: null,
-        endReason: "egalite",
-      });
-      return { ok: true };
-    }
-
+    const { error } = await supabaseAdmin.rpc("control_staked_room", {
+      p_user: context.userId, p_room: data.roomId, p_action: data.action,
+    });
+    if (error) throw new Error(error.message);
     return { ok: true };
   });

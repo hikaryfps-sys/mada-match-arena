@@ -49,7 +49,10 @@ export const getLeaderboardFn = createServerFn({ method: "GET" })
       : { p_period: data.period };
     const { data: rows, error } = await supabasePublic.rpc("get_leaderboard", rpcArgs);
     if (error) throw new Error("Impossible de charger le classement.");
-    return rows ?? [];
+    const { data: bots, error: botsError } = await supabasePublic.from("leaderboard_bots").select("bot_id").eq("is_active", true);
+    if (botsError) throw new Error("Impossible de charger les bots.");
+    const botIds = new Set((bots ?? []).map((b) => b.bot_id));
+    return (rows ?? []).map((row) => ({ ...row, is_bot: botIds.has(row.user_id) }));
   });
 
 export const startSoloSessionFn = createServerFn({ method: "POST" })

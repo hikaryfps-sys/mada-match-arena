@@ -22,6 +22,20 @@
       "when": 1796355816941,
       "tag": "0002_economy_stakes_4p_ludo_and_bots",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796443208109,
+      "tag": "0003_atomic_room_escrow",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796443235278,
+      "tag": "0004_atomic_moves_controls_and_wallet",
+      "breakpoints": true
     }
   ]
 }

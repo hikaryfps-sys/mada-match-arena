@@ -8,3 +8,10 @@
 - [x] Créer les clients HTML autonomes des 5 jeux dans public/games/ (communiquant uniquement par postMessage)
 - [x] Construire l'interface mobile-first 5 onglets (Jeux + iframe plein écran, Salons 1v1, Portefeuille, Classement, Profil) + Auth + Admin
 - [x] Vérifier le build, les tests et le parcours complet dans le navigateur mobile (390x844)
+
+## Règles financières et classement
+- [ ] Vérifier les minima dépôt 1 000 Ar et retrait 2 000 Ar
+- [ ] Sécuriser les mises et gains, les salons Ludo à quatre joueurs et les bonus Dune Rush
+- [ ] Identifier les 30 bots du classement et vérifier les filtres
+- [ ] Tester les parcours avec des comptes de test
+- [x] Gains confirmés : Ludo 3× la mise, Échecs 2× ; Dune Rush pièces et pot

@@ -72,21 +72,11 @@ export const requestDepositFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: tx, error } = await supabaseAdmin
-      .from("transactions")
-      .insert({
-        user_id: context.userId,
-        type: "depot",
-        provider: data.provider,
-        amount: data.amount,
-        phone: data.phone,
-        reference: data.reference,
-        statut: "en_attente",
-      })
-      .select("*")
-      .single();
-
-    if (error || !tx) throw new Error("Erreur lors de la demande de dépôt.");
+    const { data: tx, error } = await supabaseAdmin.rpc("request_wallet_operation", {
+      p_user: context.userId, p_kind: "depot", p_amount: data.amount,
+      p_provider: data.provider, p_phone: data.phone, p_reference: data.reference,
+    });
+    if (error || !tx) throw new Error(error?.message ?? "Opération impossible.");
     return tx;
   });
 
@@ -103,49 +93,11 @@ export const requestWithdrawalFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("balance")
-      .eq("id", context.userId)
-      .single();
-
-    if (!profile || profile.balance < data.amount) {
-      throw new Error("Solde insuffisant pour ce retrait.");
-    }
-
-    // Reserve funds immediately so pending withdrawals cannot be double-spent
-    const { data: debited } = await supabaseAdmin
-      .from("profiles")
-      .update({ balance: profile.balance - data.amount })
-      .eq("id", context.userId)
-      .gte("balance", data.amount)
-      .select("balance")
-      .maybeSingle();
-
-    if (!debited) throw new Error("Solde insuffisant pour ce retrait.");
-
-    const { data: tx, error } = await supabaseAdmin
-      .from("transactions")
-      .insert({
-        user_id: context.userId,
-        type: "retrait",
-        provider: data.provider,
-        amount: data.amount,
-        phone: data.phone,
-        reference: `RET-${Date.now().toString().slice(-6)}`,
-        statut: "en_attente",
-      })
-      .select("*")
-      .single();
-
-    if (error || !tx) {
-      await supabaseAdmin
-        .from("profiles")
-        .update({ balance: profile.balance })
-        .eq("id", context.userId);
-      throw new Error("Erreur lors de la demande de retrait.");
-    }
+    const { data: tx, error } = await supabaseAdmin.rpc("request_wallet_operation", {
+      p_user: context.userId, p_kind: "retrait", p_amount: data.amount,
+      p_provider: data.provider, p_phone: data.phone, p_reference: `RET-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    if (error || !tx) throw new Error(error?.message ?? "Opération impossible.");
     return tx;
   });
 
