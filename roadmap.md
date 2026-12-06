@@ -15,3 +15,7 @@
 - [ ] Identifier les 30 bots du classement et vérifier les filtres
 - [ ] Tester les parcours avec des comptes de test
 - [x] Gains confirmés : Ludo 3× la mise, Échecs 2× ; Dune Rush pièces et pot
+
+## Nouveaux fichiers fournis
+- [ ] Intégrer le Ludo fourni en priorité avec quatre comptes distincts et validation serveur
+- [ ] Appliquer le thème et les effets de Jeux_Liquide_1.html à l’accueil

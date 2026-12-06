@@ -291,11 +291,9 @@ export const sendRoomMoveFn = createServerFn({ method: "POST" })
       throw new Error("Moteur de règles non pris en charge.");
     }
 
-    const { data: updatedRoom, error } = await supabaseAdmin.rpc("commit_room_step", {
+    const { data: updatedRoom, error } = await supabaseAdmin.rpc("commit_room_payload", {
       p_user: context.userId, p_room: room.id, p_expected: room.etat_json,
-      p_state: step.nextState as Json, p_next: step.nextTurn,
-      p_finished: step.finished, p_winner: step.winnerId,
-      p_reason: step.endReason, p_record: step.moveRecord as Json,
+      p_step: step as unknown as Json,
     });
     if (error || !updatedRoom) throw new Error(error?.message ?? "Impossible d'enregistrer le coup.");
     return { room: updatedRoom, ok: true };

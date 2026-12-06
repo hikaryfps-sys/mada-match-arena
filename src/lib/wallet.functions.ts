@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
-import { MIN_DEPOSIT_AR, MIN_WITHDRAWAL_AR } from "@/lib/economy";
+import { depositAmountSchema, withdrawalAmountSchema } from "@/lib/wallet-validation";
 
 export const getMyProfileAndWalletFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -64,7 +64,7 @@ export const requestDepositFn = createServerFn({ method: "POST" })
     z
       .object({
         provider: z.enum(["mvola", "orange_money", "airtel_money"]),
-        amount: z.number().int().min(MIN_DEPOSIT_AR, `Dépôt minimum : ${MIN_DEPOSIT_AR} Ar`).max(50000000),
+        amount: depositAmountSchema,
         phone: z.string().trim().min(8, "Numéro mobile invalide").max(20),
         reference: z.string().trim().min(4, "Référence de transaction requise").max(60),
       })
@@ -86,7 +86,7 @@ export const requestWithdrawalFn = createServerFn({ method: "POST" })
     z
       .object({
         provider: z.enum(["mvola", "orange_money", "airtel_money"]),
-        amount: z.number().int().min(MIN_WITHDRAWAL_AR, `Retrait minimum : ${MIN_WITHDRAWAL_AR} Ar`).max(50000000),
+        amount: withdrawalAmountSchema,
         phone: z.string().trim().min(8, "Numéro mobile invalide").max(20),
       })
       .parse(data),

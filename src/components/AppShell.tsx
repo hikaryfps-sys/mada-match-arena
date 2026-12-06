@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { APPLE_SPRING, triggerAppleFeedback } from "@/lib/apple-motion";
+import { LiquidDock } from "@/components/LiquidDock";
 
 const TABS = [
   { to: "/" as const, label: "Jeux", icon: Gamepad2 },
@@ -19,9 +20,10 @@ interface AppShellProps {
   subtitle?: string;
   headerRight?: ReactNode;
   children: ReactNode;
+  liquid?: boolean;
 }
 
-export function AppShell({ title, subtitle, headerRight, children }: AppShellProps) {
+export function AppShell({ title, subtitle, headerRight, children, liquid = false }: AppShellProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
   const reducedMotion = useReducedMotion();
@@ -61,14 +63,14 @@ export function AppShell({ title, subtitle, headerRight, children }: AppShellPro
   );
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className={cn("min-h-dvh bg-background text-foreground", liquid && "liquid-home dark")}>
       <header
         className={cn(
           "sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors duration-200",
           scrolled ? "apple-glass-header" : "bg-background/0",
         )}
       >
-        <div className="mx-auto flex h-13 max-w-lg items-center justify-between gap-3 px-4">
+        <div className={cn("mx-auto flex h-13 items-center justify-between gap-3 px-4", liquid ? "max-w-[720px]" : "max-w-lg")}>
           <span className="apple-caption font-semibold tracking-wide text-primary">Bride vola</span>
           <span
             aria-hidden={!scrolled}
@@ -84,7 +86,7 @@ export function AppShell({ title, subtitle, headerRight, children }: AppShellPro
         {scrolled ? <div className="apple-scroll-edge-top h-3 w-full" aria-hidden="true" /> : null}
       </header>
 
-      <main className="mx-auto w-full max-w-lg px-4 pt-1 pb-32">
+      <main className={cn("mx-auto w-full px-4 pt-1 pb-32", liquid ? "max-w-[720px]" : "max-w-lg")}>
         <div className="mb-4 px-0.5">
           <h1 className="apple-large-title text-foreground">{title}</h1>
           {subtitle ? <p className="mt-1 text-[13px] text-muted-foreground">{subtitle}</p> : null}
@@ -92,7 +94,7 @@ export function AppShell({ title, subtitle, headerRight, children }: AppShellPro
         {children}
       </main>
 
-      <nav
+      {liquid ? <LiquidDock /> : <nav
         aria-label="Navigation principale"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
@@ -122,7 +124,7 @@ export function AppShell({ title, subtitle, headerRight, children }: AppShellPro
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }

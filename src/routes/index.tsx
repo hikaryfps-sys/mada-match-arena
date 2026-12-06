@@ -17,6 +17,7 @@ import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GameArtwork } from "@/components/GameArtwork";
 
 const gamesQueryOptions = queryOptions({
   queryKey: ["games"],
@@ -95,8 +96,8 @@ function JeuxPage() {
   }
 
   return (
-    <AppShell title="Jeux" subtitle="Duels 1v1 et défis solo">
-      <section className="grid grid-cols-2 gap-3.5">
+    <AppShell liquid title="Jeux" subtitle="Duels et défis solo">
+      <section className="liquid-game-grid">
         {games.map((game, idx) => (
           <motion.button
             key={game.id}
@@ -106,18 +107,11 @@ function JeuxPage() {
             transition={reducedMotion ? { duration: 0.16 } : { ...APPLE_SPRING.default, delay: idx * 0.035 }}
             onPointerDown={() => triggerAppleFeedback("tap")}
             onClick={() => handleOpenGame(game)}
-            className="apple-card apple-pressable group flex flex-col justify-between rounded-[1.5rem] p-4 text-left"
+            className="liquid-game-card apple-pressable group text-left"
           >
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <div
-                  className="flex h-13 w-13 items-center justify-center rounded-[1.05rem] text-3xl shadow-inner"
-                  style={{ backgroundColor: `${game.accent_color}18` }}
-                >
-                  {game.icone}
-                </div>
+            <GameArtwork slug={game.slug} />
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  className={`liquid-game-badge rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     game.mode === "multiplayer"
                       ? "bg-accent text-accent-foreground"
                       : "bg-secondary text-secondary-foreground"
@@ -125,15 +119,15 @@ function JeuxPage() {
                 >
                   {game.mode === "multiplayer" ? ((game.max_players ?? 2) > 2 ? `${game.max_players}J` : "1v1") : "Solo"}
                 </span>
-              </div>
-              <h2 className="mt-3 text-base font-semibold tracking-tight text-foreground">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
                 {game.nom}
               </h2>
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">
                 {game.description}
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-primary">
+            <div className="mt-1 flex items-center justify-between text-sm font-semibold text-primary">
               <span>
                 {game.mode === "multiplayer" && (game.min_stake ?? 0) > 0
                   ? `Mise ${formatAriary(game.min_stake ?? 0)}`

@@ -50,7 +50,7 @@ function ClassementPage() {
   const myRow = user ? entries.find((e) => e.user_id === user.id) : null;
 
   return (
-    <AppShell title="Classement" subtitle="Top joueurs vérifiés côté serveur">
+    <AppShell title="Classement" subtitle="Joueurs et bots du classement">
       <div className="space-y-4">
         <AppleSegmentedControl
           layoutId="leaderboard-period-segment"
@@ -148,6 +148,7 @@ function ClassementPage() {
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold">
                         {row.username} {isMe ? <span className="text-xs text-primary">(Vous)</span> : null}
+                        {row.is_bot ? <span className="ml-1 text-[10px] font-medium text-muted-foreground">Bot</span> : null}
                       </div>
                       <div className="text-xs text-muted-foreground apple-numeric">
                         {row.total_wins} victoire{Number(row.total_wins) > 1 ? "s" : ""} · {row.total_matches} partie{Number(row.total_matches) > 1 ? "s" : ""}

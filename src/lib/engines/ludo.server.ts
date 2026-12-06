@@ -8,6 +8,7 @@ export interface LudoState {
   player2: string;
   /** Ordered list of active seat IDs (2 or 4 players) */
   players: string[];
+  eliminated?: string[];
   /** Starting square offset per player on the 52-square track (0, 13, 26, 39) */
   offsets: Record<string, number>;
   /** progress per token: -1 = base, 0..50 = outer track, 51..55 = home lane, 56 = finished */
@@ -106,7 +107,9 @@ export function applyLudoIntent(
     throw new Error("Ce n'est pas votre tour.");
   }
   const players = getPlayersList(state);
-  const nextPlayerId = getNextPlayerId(players, playerId);
+  const activePlayers = players.filter((pid) => !state.eliminated?.includes(pid));
+  if (!activePlayers.includes(playerId)) throw new Error("Vous avez quitté cette partie.");
+  const nextPlayerId = getNextPlayerId(activePlayers, playerId);
   const myTokens = [...(state.tokens[playerId] ?? [-1, -1, -1, -1])] as [number, number, number, number];
 
   if (intent.action === "roll") {

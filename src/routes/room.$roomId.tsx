@@ -41,7 +41,7 @@ function RoomArenaPage() {
     queryKey: ["room", roomId],
     queryFn: () => getDetails({ data: { roomId } }),
     enabled: Boolean(user),
-    refetchInterval: (q) => (q.state.data?.room.statut === "en_cours" ? 12000 : false),
+    refetchInterval: (q) => (q.state.data?.room.statut === "terminee" ? false : 5000),
   });
 
   const room = data?.room;
@@ -111,8 +111,9 @@ function RoomArenaPage() {
   // Turn countdown timer
   useEffect(() => {
     if (!room || room.statut !== "en_cours" || !room.turn_deadline) return;
+    const deadline = room.turn_deadline;
     const tick = () => {
-      const diff = Math.max(0, Math.ceil((new Date(room.turn_deadline!).getTime() - Date.now()) / 1000));
+      const diff = Math.max(0, Math.ceil((new Date(deadline).getTime() - Date.now()) / 1000));
       setSecondsLeft(diff);
       if (diff === 0) refetch();
     };
@@ -179,7 +180,10 @@ function RoomArenaPage() {
   const oppOfferedDraw = Boolean(room.draw_offered_by && room.draw_offered_by !== user?.id);
   const seatedPlayers = data.players ?? [data.player1, ...(data.player2 ? [data.player2] : [])];
   const maxPlayers = room.max_players ?? 2;
-  const winPayout = calculateWinPayout(game.slug, room.stake ?? 0);
+  const winPayout = room.payout_ar;
+  const eliminated = typeof room.etat_json === "object" && room.etat_json !== null && !Array.isArray(room.etat_json)
+    && Array.isArray(room.etat_json["eliminated"]) ? room.etat_json["eliminated"] : [];
+  const isEliminated = Boolean(user && eliminated.includes(user.id));
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
@@ -246,13 +250,13 @@ function RoomArenaPage() {
             >
               {room.invite_code} <Copy className="h-4 w-4 text-primary" />
             </button>
-            {room.joueur1 === user?.id ? (
+            {user && room.player_ids.includes(user.id) ? (
               <Button
                 variant="ghost"
                 onClick={() => handleControl("cancel_waiting")}
                 className="mt-4 w-full text-xs text-destructive"
               >
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Annuler le salon
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> {room.joueur1 === user.id ? "Annuler le salon" : "Quitter et rembourser ma mise"}
               </Button>
             ) : null}
           </div>
@@ -307,7 +311,9 @@ function RoomArenaPage() {
 
       {room.statut === "en_cours" ? (
         <footer className="apple-glass-bar flex items-center justify-between gap-2 px-4 py-2.5">
-          {oppOfferedDraw ? (
+          {maxPlayers > 2 ? (
+            <span className="min-w-0 text-xs text-muted-foreground">{isEliminated ? "Vous avez quitté la partie" : "Premier arrivé : " + formatAriary(winPayout)}</span>
+          ) : oppOfferedDraw ? (
             <Button
               size="sm"
               onClick={() => handleControl("accept_draw")}
@@ -330,6 +336,7 @@ function RoomArenaPage() {
           <Button
             size="sm"
             variant="destructive"
+            disabled={isEliminated}
             onClick={() => handleControl("resign")}
             className="apple-pressable rounded-xl px-4 text-xs font-semibold"
           >

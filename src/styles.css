@@ -365,3 +365,42 @@
     transform: none !important;
   }
 }
+
+/* Uploaded Jeux Liquide theme, scoped to the games screen. */
+.liquid-home {
+  --background: oklch(0 0 0);
+  --card: oklch(0.2 0.01 265);
+  --foreground: oklch(0.98 0.003 265);
+  --muted-foreground: oklch(0.72 0.02 265);
+  --liquid-frost: linear-gradient(180deg, oklch(0.15 0.01 265 / 0%) 0%, oklch(0.15 0.01 265 / 60%) 40%, oklch(0.15 0.01 265 / 95%) 100%);
+  --liquid-glass: linear-gradient(180deg, oklch(0.42 0.02 265 / 62%), oklch(0.3 0.015 265 / 62%) 60px, oklch(0.17 0.01 265 / 74%));
+  --liquid-edge: oklch(1 0 0 / 28%);
+  --liquid-piece-shadow: drop-shadow(0 8px 8px oklch(0 0 0 / 50%));
+}
+.liquid-game-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; margin-top: 58px; }
+.liquid-game-card { position: relative; isolation: isolate; aspect-ratio: 1080 / 560; width: 100%; height: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 16px; border-radius: 26px; }
+.liquid-game-card > div:not(.liquid-game-board), .liquid-game-card > span { position: relative; z-index: 2; }
+.liquid-game-board { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--card); border: 1px solid var(--border); }
+.liquid-game-board > img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.liquid-game-frost { position: absolute; inset: 20% 0 0; backdrop-filter: blur(7px); background: var(--liquid-frost); }
+.liquid-game-piece { position: absolute; z-index: 3; right: 18px; top: -36px; width: 78px; height: auto; transform: rotate(14deg); pointer-events: none; filter: var(--liquid-piece-shadow); }
+.liquid-game-badge { position: absolute; top: 14px; left: 14px; }
+.liquid-home .apple-large-title { font-size: 2.2rem; letter-spacing: 0; }
+.liquid-home header .apple-caption { font-size: 1rem; }
+.liquid-dock { position: fixed; z-index: 40; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); width: min(520px, calc(100% - 28px)); height: 108px; transform: translateX(-50%); pointer-events: none; }
+.liquid-dock-glass { position: absolute; inset: 0; clip-path: inset(40px 0 0 round 34px); background: var(--liquid-glass); backdrop-filter: blur(18px) saturate(1.5); }
+.liquid-dock-edge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.liquid-dock-edge path { fill: none; stroke: var(--liquid-edge); stroke-width: 1; }
+.liquid-dock-links { position: absolute; inset: 40px 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); pointer-events: auto; }
+.liquid-dock-links a { display: flex; justify-content: center; align-items: center; text-decoration: none; }
+.liquid-dock-links a > span { display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translateY(var(--dock-lift, 0)) scale(var(--dock-scale, 1)); }
+.liquid-dock-links a span span { font-size: 10px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 380px) {
+  .liquid-game-grid { gap: 48px; }
+  .liquid-game-piece { width: 64px; top: -28px; }
+  .liquid-game-card { aspect-ratio: 1080 / 620; padding: 12px; }
+  .liquid-dock-links a span span { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .liquid-game-card, .liquid-dock-links a > span { transition: none; transform: none; }
+}

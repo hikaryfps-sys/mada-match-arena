@@ -579,6 +579,41 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_room_payload: {
+        Args: { p_expected: Json; p_room: string; p_step: Json; p_user: string }
+        Returns: {
+          created_at: string
+          draw_offered_by: string | null
+          end_reason: string | null
+          etat_json: NonNullable<Json>
+          game_id: string
+          id: string
+          invite_code: string
+          is_public: boolean
+          joueur1: string
+          joueur2: string | null
+          max_players: number
+          payout_ar: number
+          payout_settled: boolean
+          player_ids: string[]
+          player_seen_at: NonNullable<Json>
+          player1_seen_at: string
+          player2_seen_at: string | null
+          stake: number
+          statut: string
+          tour_actuel: string | null
+          turn_deadline: string | null
+          turn_seconds: number
+          updated_at: string
+          winner_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rooms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       commit_room_step: {
         Args: {
           p_expected: Json

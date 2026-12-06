@@ -1,177 +1,539 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Ludo 4 Joueurs — Bride vola</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ludo Club — Bride vola</title>
   <style>
-    :root { --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --red: #ff3b30; --green: #34c759; --blue: #007aff; --yellow: #ff9500; --gold: #ffcc00; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 10px; gap: 10px; }
-    .top { width: 100%; max-width: 380px; background: var(--card); border-radius: 16px; padding: 8px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; }
-    .scores-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; }
-    .turn-banner { text-align: center; font-size: 13px; font-weight: 700; color: var(--blue); }
-    .board-wrap { width: min(94vw, 370px); background: var(--card); border-radius: 20px; padding: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.08); }
-    svg { width: 100%; height: auto; display: block; }
-    .controls { width: 100%; max-width: 380px; background: var(--card); border-radius: 18px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 10px; }
-    .event { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .die { width: 52px; height: 52px; border-radius: 14px; background: #f2f2f7; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; border: 1px solid rgba(0,0,0,.06); }
-    .btn { flex: 1; height: 48px; border: 0; border-radius: 14px; background: var(--blue); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 90ms ease-out, opacity 90ms; }
-    .btn:active { transform: scale(0.96); }
-    .btn:disabled { opacity: .4; cursor: default; }
-    .tokens-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .tok-btn { height: 42px; border-radius: 12px; border: 1.5px solid #e5e5ea; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 90ms ease-out; }
-    .tok-btn:active { transform: scale(0.95); }
-    .tok-btn.can { border-color: var(--blue); background: #eaf3ff; color: var(--blue); }
-    .tok-btn:disabled { opacity: .45; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 35%, #164e36 0%, #0b2b1e 70%, #061a12 100%);
+      color: #fbf8f1;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px; flex-direction:column; gap:12px; overflow:hidden; height:100dvh;
+    }
+    .btn-primary {
+      background: #f59e0b; color: #0f172a; border: none; border-radius: 10px;
+      padding: 10px 20px; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    .btn-primary:hover { background: #fbbf24; }
+    main {
+      width: 100%; display: flex; align-items: center; justify-content: center;
+    }
+    .board-frame {
+      width: min(94vw, calc(100dvh - 124px), 660px); aspect-ratio: 1/1; padding: 14px; border-radius: 18px;
+      background: linear-gradient(145deg, #5a3222 0%, #3a1d12 52%, #2a130b 100%);
+      box-shadow: 0 24px 60px -12px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,224,190,0.25);
+    }
+    .board-inner {
+      position: relative; width: 100%; height: 100%; border-radius: 12px;
+      overflow: hidden; background: #fbf8f1; border: 1px solid rgba(69,26,3,0.6);
+    }
+    .board-grid {
+      display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr);
+      width: 100%; height: 100%;
+    }
+    .track-cell {
+      border: 0.5px solid #d6cfc2; display: flex; align-items: center; justify-content: center;
+    }
+    .cell-mark { font-size: 13px; font-weight: 700; line-height: 1; }
+    .yard { position: absolute; width: 40%; height: 40%; transition: opacity 0.2s; }
+    .yard-tl { top: 0; left: 0; background: #DC2626; }
+    .yard-tr { top: 0; right: 0; background: #16A34A; }
+    .yard-bl { bottom: 0; left: 0; background: #2563EB; }
+    .yard-br { bottom: 0; right: 0; background: #CA8A04; }
+    .yard-name {
+      position: absolute; top: 3px; left: 10px; right: 10px; font-size: 11px; font-weight: 600;
+      color: rgba(255,255,255,0.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .yard-pad {
+      position: absolute; inset: 14.16%; border-radius: 14px; background: #fbf8f1;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.12);
+    }
+    .yard-circle {
+      position: absolute; width: calc(1.18 * 100% / 15); height: calc(1.18 * 100% / 15);
+      border-radius: 50%; border: 2px solid; transform: translate(-50%, -50%); pointer-events: none;
+    }
+    .center-goal {
+      position: absolute; top: 40%; left: 40%; width: 20%; height: 20%; border: 1px solid #d6cfc2;
+    }
+    .center-die-wrap {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 35;
+    }
+    .die-shadow {
+      position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(0,0,0,0.45); filter: blur(2px);
+      transform: translate(-50%, -50%) translateY(3px); opacity: 0.4; pointer-events: none;
+    }
+    .die-shadow.rolling { animation: diceShadowBounce 0.68s cubic-bezier(0.22,1,0.36,1) forwards; }
+    .die-btn {
+      position: relative; width: 44px; height: 44px; border-radius: 12px; border: none;
+      background: linear-gradient(145deg, #fffdf7 0%, #ede2ce 100%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .die-btn.ready { cursor: pointer; }
+    .die-btn.rolling { animation: diceThrowBounce 0.68s cubic-bezier(0.22,1,0.36,1) forwards; }
+    .die-grid {
+      width: 32px; height: 32px; display: grid; grid-template-columns: repeat(3,1fr);
+      grid-template-rows: repeat(3,1fr); place-items: center;
+    }
+    .pip { width: 6px; height: 6px; border-radius: 50%; transform: scale(0); opacity: 0; }
+    .pip.on { transform: scale(1); opacity: 1; }
+    #pawns-layer { position: absolute; inset: 0; pointer-events: none; }
+    .pawn-wrap {
+      position: absolute; top: 0; left: 0; width: calc(100%/15); height: calc(100%/15);
+      display: flex; align-items: center; justify-content: center; transition: transform 0.12s ease-out;
+    }
+    .pawn-btn {
+      position: relative; width: 86%; height: 86%; border: none; background: transparent;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      padding: 0; pointer-events: none;
+    }
+    .pawn-btn.legal { pointer-events: auto; cursor: pointer; }
+    .pawn-svg { width: 100%; height: 100%; overflow: visible; transition: transform 0.15s; }
+    .pawn-svg.lift { transform: translateY(-4px); }
+    .pawn-ping {
+      position: absolute; inset: 3px; border-radius: 50%; opacity: 0.65;
+      animation: ping 1.2s cubic-bezier(0,0,0.2,1) infinite;
+    }
+    .pawn-num {
+      position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
+      font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+    }
+    #victory-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none;
+      align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .victory-card {
+      background: #0f3526; border: 1px solid rgba(251,191,36,0.5); border-radius: 18px;
+      padding: 28px; text-align: center; max-width: 360px; width: 100%;
+    }
+    @keyframes diceThrowBounce {
+      0% { transform: translate3d(0,0,0) scale(1) rotate(0deg); }
+      16% { transform: translate3d(0,-30px,0) scale(1.26) rotate(-140deg); }
+      36% { transform: translate3d(0,-44px,0) scale(1.36) rotate(-295deg); }
+      56% { transform: translate3d(0,0,0) scale(0.94) rotate(-360deg); }
+      69% { transform: translate3d(0,-15px,0) scale(1.12) rotate(-384deg); }
+      80% { transform: translate3d(0,0,0) scale(0.97) rotate(-360deg); }
+      89% { transform: translate3d(0,-5px,0) scale(1.04) rotate(-368deg); }
+      100% { transform: translate3d(0,0,0) scale(1) rotate(-360deg); }
+    }
+    @keyframes diceShadowBounce {
+      0%,100% { transform: translate(-50%,-50%) scale(1); opacity: 0.48; }
+      36% { transform: translate(-50%,-50%) scale(0.58); opacity: 0.18; }
+      56%,80% { transform: translate(-50%,-50%) scale(1.04); opacity: 0.52; }
+      69% { transform: translate(-50%,-50%) scale(0.78); opacity: 0.3; }
+    }
+    @keyframes ping { 75%,100% { transform: scale(1.5); opacity: 0; } }
+    .ludo-hud {width:min(94vw,660px);display:flex;justify-content:space-between;align-items:center;font-size:16px}
+    .ludo-hud button {background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}
+    .ludo-meta {max-width:660px;text-align:center;min-height:18px;font-size:12px}
+    @media(prefers-reduced-motion:reduce) {*,*::before,*::after{animation:none!important;transition:none!important;}}
   </style>
 </head>
 <body>
-  <div class="top">
-    <div id="turnTxt" class="turn-banner">Chargement...</div>
-    <div id="scoresGrid" class="scores-grid"></div>
-  </div>
-  <div class="board-wrap"><svg id="svg" viewBox="0 0 150 150"></svg></div>
-  <div class="controls">
-    <div id="event" class="event">En attente de la partie...</div>
-    <div class="row">
-      <div id="die" class="die">–</div>
-      <button id="rollBtn" class="btn" disabled>Lancer le dé (serveur)</button>
+  <div class="ludo-hud"><strong>Ludo Club</strong><button id="sound" aria-label="Activer ou couper le son">🔊</button></div><main>
+    <div class="board-frame">
+      <div class="board-inner">
+        <div id="board-grid" class="board-grid"></div>
+        <div id="yard-red" class="yard yard-tl"><div id="yard-name-red" class="yard-name"></div><div class="yard-pad"></div></div>
+        <div id="yard-green" class="yard yard-tr"><div id="yard-name-green" class="yard-name"></div><div class="yard-pad"></div></div>
+        <div id="yard-blue" class="yard yard-bl"><div id="yard-name-blue" class="yard-name"></div><div class="yard-pad"></div></div>
+        <div id="yard-yellow" class="yard yard-br"><div id="yard-name-yellow" class="yard-name"></div><div class="yard-pad"></div></div>
+        <div id="yard-circles"></div>
+        <div class="center-goal">
+          <svg viewBox="0 0 100 100" style="width:100%;height:100%">
+            <polygon points="0,0 50,50 0,100" fill="#DC2626" stroke="#FBF8F1" stroke-width="1.5"/>
+            <polygon points="0,0 100,0 50,50" fill="#16A34A" stroke="#FBF8F1" stroke-width="1.5"/>
+            <polygon points="100,0 100,100 50,50" fill="#CA8A04" stroke="#FBF8F1" stroke-width="1.5"/>
+            <polygon points="0,100 100,100 50,50" fill="#2563EB" stroke="#FBF8F1" stroke-width="1.5"/>
+            <circle cx="50" cy="50" r="14" fill="#FBF8F1" stroke="#D97706" stroke-width="2.5"/>
+          </svg>
+          <div class="center-die-wrap">
+            <span id="die-shadow" class="die-shadow"></span>
+            <button id="center-die" type="button" class="die-btn"></button>
+          </div>
+        </div>
+        <div id="pawns-layer"></div>
+      </div>
     </div>
-    <div id="tokBar" class="tokens-bar"></div>
-  </div>
-  <script>
-    const SAFE = new Set([0,8,13,21,26,34,39,47]);
-    // 52 outer coordinates on 15x15 grid (0..14)
-    const TRACK = [
-      [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
-      [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
-      [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
-      [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
-    ];
-    const SEAT_META = [
-      { name: 'Rouge', color: '#ff3b30', tint: '#ffe5e3', laneTint: '#ffdad7', offset: 0, base: [[1.6,1.6],[3.6,1.6],[1.6,3.6],[3.6,3.6]], home: [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]] },
-      { name: 'Vert', color: '#34c759', tint: '#e4f9ea', laneTint: '#ccf3d6', offset: 13, base: [[1.6,10.4],[3.6,10.4],[1.6,12.4],[3.6,12.4]], home: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]] },
-      { name: 'Bleu', color: '#007aff', tint: '#e5f1ff', laneTint: '#d4e8ff', offset: 26, base: [[10.4,10.4],[12.4,10.4],[10.4,12.4],[12.4,12.4]], home: [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]] },
-      { name: 'Jaune', color: '#ff9500', tint: '#fff4de', laneTint: '#ffe8bd', offset: 39, base: [[10.4,1.6],[12.4,1.6],[10.4,3.6],[12.4,3.6]], home: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]] }
-    ];
+  </main><div id="stake" class="ludo-meta"></div><div id="status" class="ludo-meta" role="status"></div>
+  <script>(function(){
+  var PLAYER_ORDER = ['red', 'green', 'yellow', 'blue'];
+  var PALETTE = {
+    red:    { label: 'Rouge', primary: '#DC2626', dark: '#991B1B', light: '#FCA5A5', tint: '#FEE2E2', ring: 'rgba(220,38,38,0.45)' },
+    green:  { label: 'Vert',  primary: '#16A34A', dark: '#166534', light: '#86EFAC', tint: '#DCFCE7', ring: 'rgba(22,163,74,0.45)' },
+    yellow: { label: 'Jaune', primary: '#CA8A04', dark: '#854D0E', light: '#FDE047', tint: '#FEF9C3', ring: 'rgba(202,138,4,0.45)' },
+    blue:   { label: 'Bleu',  primary: '#2563EB', dark: '#1E40AF', light: '#93C5FD', tint: '#DBEAFE', ring: 'rgba(37,99,235,0.45)' }
+  };
 
-    let latest = null;
-
-    function seatForPlayer(state, pid, seatIdx, totalPlayers) {
-      if (totalPlayers === 2) return seatIdx === 0 ? SEAT_META[0] : SEAT_META[2];
-      return SEAT_META[seatIdx % 4];
+  var OUTER_TRACK = [
+    [6,1],[6,2],[6,3],[6,4],[6,5],
+    [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+    [0,7],[0,8],
+    [1,8],[2,8],[3,8],[4,8],[5,8],
+    [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+    [7,14],[8,14],
+    [8,13],[8,12],[8,11],[8,10],[8,9],
+    [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+    [14,7],[14,6],
+    [13,6],[12,6],[11,6],[10,6],[9,6],
+    [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+    [7,0],[6,0]
+  ];
+  var START_IDX = { red: 0, green: 13, yellow: 26, blue: 39 };
+  var SAFE_SET = { 0:1, 8:1, 13:1, 21:1, 26:1, 34:1, 39:1, 47:1 };
+  var STAR_SET = { 8:1, 21:1, 34:1, 47:1 };
+  var HOME_COLS = {
+    red:    [[7,1],[7,2],[7,3],[7,4],[7,5]],
+    green:  [[1,7],[2,7],[3,7],[4,7],[5,7]],
+    yellow: [[7,13],[7,12],[7,11],[7,10],[7,9]],
+    blue:   [[13,7],[12,7],[11,7],[10,7],[9,7]]
+  };
+  var YARD_SLOTS = {
+    red:    [[1.45,1.45],[1.45,3.55],[3.55,1.45],[3.55,3.55]],
+    green:  [[1.45,10.45],[1.45,12.55],[3.55,10.45],[3.55,12.55]],
+    yellow: [[10.45,10.45],[10.45,12.55],[12.55,10.45],[12.55,12.55]],
+    blue:   [[10.45,1.45],[10.45,3.55],[12.55,1.45],[12.55,3.55]]
+  };
+  var GOAL_SLOTS = {
+    red: [7, 6.22], green: [6.22, 7], yellow: [7, 7.78], blue: [7.78, 7]
+  };
+  var STACK_OFFSETS = {
+    1: [[0,0]],
+    2: [[-0.17,-0.14],[0.17,0.14]],
+    3: [[0,-0.18],[-0.18,0.15],[0.18,0.15]],
+    4: [[-0.18,-0.18],[0.18,-0.18],[-0.18,0.18],[0.18,0.18]]
+  };
+  var ENTRY_ARROWS = { '7,0': ['red','→'], '0,7': ['green','↓'], '7,14': ['yellow','←'], '14,7': ['blue','↑'] };
+  var PIP_LAYOUTS = { 1:[4], 2:[2,6], 3:[2,4,6], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+  // Web Audio Synthesizer
+  var audioCtx = null;
+  var muted = false;
+  function getCtx() {
+    if (muted) return null;
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
     }
-
-    function tokenXY(seat, offset, progress, idx) {
-      if (progress === -1) { const b = seat.base[idx]; return [b[1]*10+5, b[0]*10+5]; }
-      if (progress >= 51) {
-        const h = seat.home[Math.min(5, progress - 51)];
-        return [h[1]*10+5, h[0]*10+5];
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function tone(freq, dur, type, vol, delay, endFreq) {
+    var ctx = getCtx();
+    if (!ctx) return;
+    var now = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol || 0.14, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  }
+  var sfx = {
+    diceRoll: function () {
+      tone(320, 0.08, 'sine', 0.1, 0, 520);
+      [0.06,0.13,0.21,0.29].forEach(function (d, i) {
+        var p = 280 + (i % 3) * 80;
+        tone(p, 0.04, 'triangle', 0.06, d, p * 0.7);
+      });
+      tone(180, 0.065, 'triangle', 0.13, 0.38, 110);
+      tone(210, 0.045, 'triangle', 0.09, 0.54, 140);
+      tone(240, 0.03, 'triangle', 0.05, 0.64, 180);
+    },
+    diceLand: function (v) {
+      tone(230, 0.07, 'triangle', 0.11, 0, 150);
+      if (v === 6) {
+        tone(523.25, 0.14, 'sine', 0.11, 0.05);
+        tone(659.25, 0.16, 'sine', 0.11, 0.11);
+        tone(783.99, 0.24, 'triangle', 0.13, 0.17);
       }
-      const abs = (offset + progress) % 52;
-      const cell = TRACK[abs];
-      return [cell[1]*10+5, cell[0]*10+5];
+    },
+    step: function (i) {
+      var sc = [392, 440, 493.88, 523.25, 587.33, 659.25];
+      var f = sc[i % sc.length];
+      tone(f, 0.07, 'triangle', 0.11, 0, f * 1.12);
+    },
+    spawn: function () {
+      tone(440, 0.11, 'sine', 0.12, 0);
+      tone(659.25, 0.18, 'triangle', 0.13, 0.07);
+    },
+    safe: function () {
+      tone(587.33, 0.18, 'sine', 0.09, 0);
+      tone(880, 0.26, 'sine', 0.09, 0.06);
+    },
+    capture: function () {
+      tone(190, 0.28, 'sawtooth', 0.16, 0, 52);
+      tone(420, 0.14, 'square', 0.09, 0.03, 110);
+    },
+    goal: function () {
+      tone(523.25, 0.16, 'triangle', 0.12, 0);
+      tone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      tone(783.99, 0.22, 'triangle', 0.14, 0.16);
+      tone(1046.5, 0.35, 'sine', 0.14, 0.24);
+    },
+    pass: function () {
+      tone(240, 0.09, 'sine', 0.07, 0, 190);
+    },
+    victory: function () {
+      [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach(function (f, i) {
+        tone(f, i === 5 ? 0.55 : 0.18, 'triangle', 0.15, i * 0.11);
+      });
     }
+  };
 
-    function render() {
-      const svg = document.getElementById('svg');
-      const rollBtn = document.getElementById('rollBtn');
-      const dieEl = document.getElementById('die');
-      const evEl = document.getElementById('event');
-      const turnTxt = document.getElementById('turnTxt');
-      const tokBar = document.getElementById('tokBar');
-      const scoresGrid = document.getElementById('scoresGrid');
-      if (!latest || !latest.state || !latest.state.tokens) return;
+  function getTrackIdx(color, progress) {
+    if (progress < 0 || progress > 50) return null;
+    return (START_IDX[color] + progress) % 52;
+  }
 
-      const { state, myId, currentTurn, status } = latest;
-      const myTurn = status === 'en_cours' && currentTurn === myId;
-      const players = Array.isArray(state.players) && state.players.length ? state.players : [state.player1, state.player2].filter(Boolean);
-      const nameMap = Object.fromEntries((latest.players?.list || []).map((p) => [p.id, p.username]));
-      const myTokens = state.tokens[myId] || [-1,-1,-1,-1];
+  function getTokenPt(color, idx, progress) {
+    if (progress < 0) return YARD_SLOTS[color][idx];
+    if (progress <= 50) return OUTER_TRACK[(START_IDX[color] + progress) % 52];
+    if (progress <= 55) return HOME_COLS[color][progress - 51];
+    return GOAL_SLOTS[color];
+  }
 
-      scoresGrid.innerHTML = players.map((pid, i) => {
-        const seat = seatForPlayer(state, pid, i, players.length);
-        const arr = state.tokens[pid] || [-1,-1,-1,-1];
-        const done = arr.filter(v => v === 56).length;
-        const label = pid === myId ? 'Vous' : (nameMap[pid] || seat.name);
-        const activeMark = pid === currentTurn && status === 'en_cours' ? ' •' : '';
-        return `<span style="color:${seat.color};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${seat.name} (${label}) : ${done}/4${activeMark}</span>`;
-      }).join('');
-      turnTxt.textContent = status === 'terminee' ? 'Terminée' : myTurn ? 'À vous !' : 'Tour adverse';
-      dieEl.textContent = state.dice ? String(state.dice) : '–';
-      evEl.textContent = state.lastEvent || '';
-      rollBtn.disabled = !(myTurn && state.phase === 'roll');
+  function pawnSvg(color, num, isLegal) {
+    var pal = PALETTE[color];
+    var uid = color + '_' + Math.random().toString(36).slice(2, 7);
+    return (
+      '<svg viewBox="0 0 64 64" class="pawn-svg' + (isLegal ? ' lift' : '') + '">' +
+        '<defs>' +
+          '<linearGradient id="b_'+uid+'" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="'+pal.primary+'"/><stop offset="100%" stop-color="'+pal.dark+'"/>' +
+          '</linearGradient>' +
+          '<radialGradient id="h_'+uid+'" cx="34%" cy="28%" r="72%">' +
+            '<stop offset="0%" stop-color="#fff" stop-opacity="0.9"/><stop offset="28%" stop-color="'+pal.light+'"/><stop offset="75%" stop-color="'+pal.primary+'"/><stop offset="100%" stop-color="'+pal.dark+'"/>' +
+          '</radialGradient>' +
+        '</defs>' +
+        '<ellipse cx="33" cy="'+(isLegal?46:42)+'" rx="'+(isLegal?19:21)+'" ry="'+(isLegal?11.5:13.5)+'" fill="rgba(0,0,0,0.32)"/>' +
+        '<path d="M 12 34 L 12 39 A 20 14 0 0 0 52 39 L 52 34 Z" fill="url(#b_'+uid+')"/>' +
+        '<ellipse cx="32" cy="34" rx="20" ry="14" fill="'+pal.primary+'" stroke="#fff" stroke-width="2"/>' +
+        '<path d="M 21.5 34 Q 24.5 26.5 25.5 21 L 38.5 21 Q 39.5 26.5 42.5 34 A 10.5 5.5 0 0 1 21.5 34 Z" fill="url(#b_'+uid+')"/>' +
+        '<ellipse cx="32" cy="23.5" rx="8" ry="3" fill="rgba(255,250,235,0.85)"/>' +
+        '<circle cx="32" cy="16" r="11" fill="url(#h_'+uid+')" stroke="rgba(255,255,255,0.75)" stroke-width="1.2"/>' +
+        '<ellipse cx="28" cy="12" rx="3.5" ry="2" transform="rotate(-25 28 12)" fill="rgba(255,255,255,0.75)"/>' +
+      '</svg>' +
+      (num !== null ? '<span class="pawn-num">' + num + '</span>' : '')
+    );
+  }
 
-      // Draw SVG board
-      let html = '<rect x="0" y="0" width="150" height="150" rx="10" fill="#fafafa" stroke="#e5e5ea"/>';
-      html += '<rect x="4" y="4" width="52" height="52" rx="10" fill="#ffe5e3" stroke="#ff3b30" stroke-width="1.2"/>';
-      html += '<rect x="94" y="4" width="52" height="52" rx="10" fill="#e4f9ea" stroke="#34c759" stroke-width="1.2"/>';
-      html += '<rect x="94" y="94" width="52" height="52" rx="10" fill="#e5f1ff" stroke="#007aff" stroke-width="1.2"/>';
-      html += '<rect x="4" y="94" width="52" height="52" rx="10" fill="#fff4de" stroke="#ff9500" stroke-width="1.2"/>';
-      // Track squares
-      TRACK.forEach(([r,c], idx) => {
-        const fill = idx === 0 ? '#ffd2cf' : idx === 13 ? '#ccf3d6' : idx === 26 ? '#cce4ff' : idx === 39 ? '#ffe8bd' : SAFE.has(idx) ? '#fff5cc' : '#ffffff';
-        html += `<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${fill}" stroke="#e5e5ea" stroke-width="0.6"/>`;
-        if (SAFE.has(idx)) html += `<text x="${c*10+5}" y="${r*10+7}" text-anchor="middle" font-size="6" fill="#c99700">★</text>`;
-      });
-      SEAT_META.forEach((seat) => {
-        seat.home.slice(0,5).forEach(([r,c]) => {
-          html += `<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${seat.laneTint}" stroke="${seat.color}" stroke-width="0.5"/>`;
-        });
-      });
-      html += '<rect x="60" y="60" width="30" height="30" rx="5" fill="#fff8d6" stroke="#ffcc00" stroke-width="1"/>';
-      html += '<text x="75" y="79" text-anchor="middle" font-size="13">🏆</text>';
-
-      // Draw tokens for all seated players
-      players.forEach((pid, seatIdx) => {
-        const seat = seatForPlayer(state, pid, seatIdx, players.length);
-        const offset = typeof state.offsets?.[pid] === 'number' ? state.offsets[pid] : seat.offset;
-        const arr = state.tokens[pid] || [-1,-1,-1,-1];
-        arr.forEach((p, idx) => {
-          const [cx, cy] = tokenXY(seat, offset, p, idx);
-          const shift = (idx - 1.5) * 1.1;
-          const isMine = pid === myId;
-          const canMove = myTurn && state.phase === 'move' && isMine && (state.movableTokens || []).includes(idx);
-          html += `<g data-tok="${isMine ? idx : -1}" style="cursor:${canMove ? 'pointer' : 'default'}">`;
-          if (canMove) html += `<circle cx="${cx+shift}" cy="${cy}" r="6" fill="none" stroke="${seat.color}" stroke-width="1.2" opacity="0.7"/>`;
-          html += `<circle cx="${cx+shift}" cy="${cy}" r="3.9" fill="${seat.color}" stroke="#fff" stroke-width="1.1"/>`;
-          html += `<text x="${cx+shift}" y="${cy+1.4}" text-anchor="middle" font-size="4.2" font-weight="700" fill="#fff">${idx+1}</text></g>`;
-        });
-      });
-      svg.innerHTML = html;
-
-      // Token quick-pick buttons
-      tokBar.innerHTML = '';
-      for (let i = 0; i < 4; i++) {
-        const can = myTurn && state.phase === 'move' && (state.movableTokens || []).includes(i);
-        const b = document.createElement('button');
-        b.className = 'tok-btn' + (can ? ' can' : '');
-        b.disabled = !can;
-        const st = myTokens[i] === -1 ? 'Base' : myTokens[i] === 56 ? 'Arrivé' : 'Case ' + (myTokens[i] + 1);
-        b.textContent = `P${i+1} · ${st}`;
-        b.addEventListener('pointerdown', () => {
-          if (!can) return;
-          window.parent.postMessage({ type: 'GAME_INTENT', intent: { action: 'move', tokenIndex: i } }, window.location.origin);
-        });
-        tokBar.appendChild(b);
+  function buildBoardBase() {
+    var grid = document.getElementById('board-grid');
+    var startLookup = {}, starLookup = {}, homeLookup = {};
+    PLAYER_ORDER.forEach(function (c) {
+      var pt = OUTER_TRACK[START_IDX[c]];
+      startLookup[pt[0]+','+pt[1]] = c;
+      HOME_COLS[c].forEach(function (hp) { homeLookup[hp[0]+','+hp[1]] = c; });
+    });
+    Object.keys(STAR_SET).forEach(function (idx) {
+      var pt = OUTER_TRACK[Number(idx)];
+      starLookup[pt[0]+','+pt[1]] = true;
+    });
+    var html = '';
+    for (var r = 0; r < 15; r++) {
+      for (var c = 0; c < 15; c++) {
+        var inCorner = (r<6&&c<6)||(r<6&&c>8)||(r>8&&c<6)||(r>8&&c>8)||(r>=6&&r<=8&&c>=6&&c<=8);
+        if (inCorner) { html += '<div></div>'; continue; }
+        var k = r+','+c;
+        var bg = '#FBF8F1', inner = '';
+        if (startLookup[k]) { bg = PALETTE[startLookup[k]].primary; inner = '<span class="cell-mark" style="color:#fff">◆</span>'; }
+        else if (homeLookup[k]) { bg = PALETTE[homeLookup[k]].tint; }
+        if (starLookup[k]) inner = '<span class="cell-mark" style="color:#B45309">★</span>';
+        if (ENTRY_ARROWS[k]) inner = '<span class="cell-mark" style="color:'+PALETTE[ENTRY_ARROWS[k][0]].primary+'">'+ENTRY_ARROWS[k][1]+'</span>';
+        html += '<div class="track-cell" style="background:'+bg+'">' + inner + '</div>';
       }
     }
+    grid.innerHTML = html;
 
-    document.getElementById('rollBtn').addEventListener('pointerdown', () => {
-      const btn = document.getElementById('rollBtn');
-      if (btn.disabled) return;
-      window.parent.postMessage({ type: 'GAME_INTENT', intent: { action: 'roll' } }, window.location.origin);
+    var circlesHtml = '';
+    PLAYER_ORDER.forEach(function (color) {
+      var pal = PALETTE[color];
+      YARD_SLOTS[color].forEach(function (slot) {
+        circlesHtml += '<div class="yard-circle" style="left:calc((('+slot[1]+' + 0.5)/15)*100%);top:calc((('+slot[0]+' + 0.5)/15)*100%);border-color:'+pal.light+';background:'+pal.tint+'"></div>';
+      });
+    });
+    document.getElementById('yard-circles').innerHTML = circlesHtml;
+  }
+
+  function renderDie(val, isRolling) {
+    var activeColor = state.turnOrder[state.currentTurnIndex] || 'red';
+    var pal = PALETTE[activeColor];
+    var canRoll = latest && latest.status === 'en_cours' && latest.currentTurn === latest.myId && !pending && state.phase === 'WAITING_ROLL';
+    var dieBtn = document.getElementById('center-die');
+    var shadow = document.getElementById('die-shadow');
+    var pips = PIP_LAYOUTS[val || 6] || PIP_LAYOUTS[6];
+
+    dieBtn.disabled = !canRoll || isRolling;
+    dieBtn.style.boxShadow = canRoll
+      ? '0 6px 16px rgba(0,0,0,0.45), 0 0 0 2.5px '+pal.primary+', inset 0 2px 3px rgba(255,255,255,0.95)'
+      : '0 4px 12px rgba(0,0,0,0.4), 0 0 0 1px rgba(180,160,120,0.45)';
+    dieBtn.className = 'die-btn' + (isRolling ? ' rolling' : '') + (canRoll ? ' ready' : '');
+    shadow.className = 'die-shadow' + (isRolling ? ' rolling' : '');
+
+    var pipsHtml = '';
+    for (var i = 0; i < 9; i++) {
+      var on = pips.indexOf(i) !== -1;
+      var col = (val === 6 || val === 1) ? pal.primary : '#1E293B';
+      pipsHtml += '<span class="pip'+(on?' on':'')+'" style="background:'+col+'"></span>';
+    }
+    dieBtn.innerHTML = '<div class="die-grid">' + pipsHtml + '</div>';
+  }
+
+  function render() {
+    var activeColor = state.turnOrder[state.currentTurnIndex] || 'red';
+    var activePlayer = state.players[activeColor];
+    var pal = PALETTE[activeColor];
+    var legal = (state.phase === 'SELECT_TOKEN' && state.diceValue !== null)
+      && latest.currentTurn === latest.myId && !pending ? (latest.state.movableTokens || []) : [];
+
+    // Yards
+    PLAYER_ORDER.forEach(function (c) {
+      var el = document.getElementById('yard-' + c);
+      var p = state.players[c];
+      el.style.opacity = p.active ? '1' : '0.4';
+      el.style.boxShadow = (c === activeColor && state.phase !== 'GAME_OVER')
+        ? 'inset 0 0 0 3px rgba(255,255,255,0.92)'
+        : 'inset 0 0 0 1px rgba(0,0,0,0.12)';
+      document.getElementById('yard-name-' + c).textContent = p.active ? p.name : 'Inactif';
     });
 
-    window.addEventListener('message', (ev) => {
-      if (ev.origin !== window.location.origin) return;
-      const msg = ev.data || {};
-      if (msg.type === 'STATE_UPDATE') { latest = msg; render(); }
-      else if (msg.type === 'ERROR') { document.getElementById('event').textContent = msg.message || 'Action refusée'; }
+    // Pawns
+    var groups = {};
+    state.turnOrder.forEach(function (color) {
+      state.tokens[color].forEach(function (tok) {
+        var pt = getTokenPt(color, tok.index, tok.progress);
+        var key = pt[0].toFixed(2) + ',' + pt[1].toFixed(2);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push({
+          token: tok, row: pt[0], col: pt[1],
+          isLegal: state.phase === 'SELECT_TOKEN' && color === activeColor && legal.indexOf(tok.index) !== -1
+        });
+      });
     });
-    window.parent.postMessage({ type: 'IFRAME_READY' }, window.location.origin);
-  </script>
+
+    var items = [];
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k];
+      var offsets = STACK_OFFSETS[Math.min(4, g.length)];
+      var sc = g.length === 1 ? 1 : g.length === 2 ? 0.62 : g.length === 3 ? 0.56 : 0.54;
+      g.forEach(function (it, i) {
+        var off = offsets[i % offsets.length];
+        items.push({ token: it.token, row: it.row + off[1], col: it.col + off[0], scale: sc, isLegal: it.isLegal });
+      });
+    });
+    items.sort(function (a, b) { return Number(a.isLegal) - Number(b.isLegal); });
+
+    var showNums = state.phase === 'SELECT_TOKEN' && legal.length > 1;
+    var pawnsLayer = document.getElementById('pawns-layer');
+    var pHtml = '';
+    items.forEach(function (it) {
+      var sc = it.isLegal ? it.scale * 1.08 : it.scale;
+      pHtml +=
+        '<div class="pawn-wrap" style="transform:translate3d('+(it.col*100)+'%, '+(it.row*100)+'%, 0);z-index:'+(it.isLegal?30:20)+'">' +
+          '<button aria-label="Pion '+(it.token.index+1)+'" type="button" class="pawn-btn'+(it.isLegal?' legal':'')+'" '+(it.isLegal?'data-idx="'+it.token.index+'"':'disabled')+' style="transform:scale('+sc+')">' +
+            (it.isLegal ? '<span class="pawn-ping" style="background:'+PALETTE[it.token.color].primary+'"></span>' : '') +
+            pawnSvg(it.token.color, showNums && it.isLegal ? it.token.index + 1 : null, it.isLegal) +
+          '</button>' +
+        '</div>';
+    });
+    pawnsLayer.innerHTML = pHtml;
+    pawnsLayer.querySelectorAll('.pawn-btn.legal').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        moveToken(Number(btn.getAttribute('data-idx')));
+      });
+    });
+
+    if (state.phase !== 'ROLLING') {
+      renderDie(state.diceValue, false);
+    }
+
+    document.getElementById('status').textContent = latest?.state?.lastEvent || 'En attente du salon';
+    document.getElementById('stake').textContent = latest ? 'Mise ' + latest.stake.toLocaleString('fr-FR') + ' Ar · Gain ' + (latest.stake * 3).toLocaleString('fr-FR') + ' Ar' : 'Ludo Club · 4 joueurs';
+  }
+
+var latest = null, pending = false, state = null;
+var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var animateTimer = null;
+function adapt(msg) {
+ var s = msg.state, names = Object.fromEntries((msg.players?.list || []).map(p => [p.id, p.username]));
+ var players = {}, tokens = {}, order = [];
+ (s.players || [s.player1,s.player2]).forEach(function(id,i) {
+  var c = PLAYER_ORDER[((s.offsets?.[id] ?? i*13)/13)%4];
+  order.push(c);
+  players[c] = { name:names[id] || ('Joueur '+(i+1)), active:!(s.eliminated || []).includes(id), kind:'human', id:id };
+  tokens[c] = (s.tokens[id] || [-1,-1,-1,-1]).map((p,j) => ({id:c+'-'+j,color:c,index:j,progress:p}));
+ });
+ PLAYER_ORDER.forEach(c => { if (!players[c]) { players[c]={name:'Libre',active:false};tokens[c]=[]; } });
+ return {players:players,tokens:tokens,turnOrder:order,currentTurnIndex:Math.max(0,order.findIndex(c => players[c].id===msg.currentTurn)),
+ phase:msg.status==='terminee'?'GAME_OVER':s.phase==='move'?'SELECT_TOKEN':'WAITING_ROLL',diceValue:s.dice,winners:[]};
+}
+function emit(intent) {
+ if (!latest || latest.status !== 'en_cours' || latest.currentTurn !== latest.myId || pending) return;
+ pending = true;
+ window.parent.postMessage({type:'GAME_INTENT',intent:intent},window.location.origin);
+ render();
+}
+function rollDice() {
+ if (!state || state.phase !== 'WAITING_ROLL' || pending || latest.currentTurn!==latest.myId) return;
+ sfx.diceRoll();
+ emit({action:'roll'});
+ renderDie(state.diceValue || 6,!reduced);
+}
+function moveToken(i) {
+ if (!state || state.phase!=='SELECT_TOKEN' || !(latest.state.movableTokens || []).includes(i)) return;
+ emit({action:'move',tokenIndex:i});
+}
+function incoming(msg) {
+ var previous = state, next = adapt(msg);
+ latest = msg; pending = false; state = next;
+ if (animateTimer) clearTimeout(animateTimer);
+ if (previous && !reduced) {
+  var moved = [];
+  next.turnOrder.forEach(c => next.tokens[c].forEach((t,i) => {
+   var old = previous.tokens[c]?.[i];
+   if (old && old.progress!==t.progress) moved.push({c:c,i:i,old:old.progress,end:t.progress});
+  }));
+  if (moved.length) {
+   moved.forEach(m => state.tokens[m.c][m.i].progress=m.old);
+   render();
+   animateTimer = setTimeout(function(){
+    state=next;
+    moved.forEach(m => state.tokens[m.c][m.i].progress=m.end);
+    render();
+    if (moved.some(m=>m.end<0)) sfx.capture();
+    else if(moved.some(m=>m.end===56)) sfx.goal();
+    else if(moved.some(m=>m.old<0)) sfx.spawn();
+    else sfx.step(0);
+   },30);
+   return;
+  }
+  if (previous.diceValue!==next.diceValue && next.diceValue) sfx.diceLand(next.diceValue);
+ }
+ render();
+}
+window.addEventListener('message',function(e){
+ if(e.origin!==window.location.origin || e.source!==window.parent) return;
+ var msg=e.data;
+ if(msg?.type==='STATE_UPDATE' && msg.state?.tokens) incoming(msg);
+ else if(msg?.type==='ERROR') { pending=false; render(); document.getElementById('status').textContent=msg.message || 'Action refusée'; }
+});
+document.getElementById('center-die').setAttribute('aria-label','Lancer le dé');
+document.getElementById('center-die').addEventListener('click',rollDice);
+document.getElementById('sound').addEventListener('click',function(){muted=!muted;this.textContent=muted?'🔇':'🔊';});
+state = {players:Object.fromEntries(PLAYER_ORDER.map(c=>[c,{name:'Libre',active:false,kind:'human'}])),tokens:Object.fromEntries(PLAYER_ORDER.map(c=>[c,[]])),turnOrder:PLAYER_ORDER,currentTurnIndex:0,phase:'WAITING_ROLL',diceValue:null,winners:[]};
+buildBoardBase(); render();
+window.parent.postMessage({type:'IFRAME_READY'},window.location.origin);
+
+})();</script>
 </body>
 </html>
