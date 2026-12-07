@@ -14,6 +14,19 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_email_allowlist: {
+        Row: {
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+        }
+        Update: {
+          email?: string
+        }
+        Relationships: []
+      }
       games: {
         Row: {
           accent_color: string
@@ -28,6 +41,7 @@ export type Database = {
           nom: string
           slug: string
           sort_order: number
+          temporarily_unavailable: boolean
           url_html: string
           win_reward_label: string
         }
@@ -45,6 +59,7 @@ export type Database = {
           nom: string
           slug: string
           sort_order?: number
+          temporarily_unavailable?: boolean
           url_html: string
           win_reward_label?: string
         }
@@ -61,6 +76,7 @@ export type Database = {
           nom?: string
           slug?: string
           sort_order?: number
+          temporarily_unavailable?: boolean
           url_html?: string
           win_reward_label?: string
         }
@@ -805,6 +821,34 @@ export type Database = {
           p_provider: string
           p_reference: string
           p_user: string
+        }
+        Returns: {
+          admin_note: string | null
+          amount: number
+          created_at: string
+          id: string
+          phone: string | null
+          provider: string | null
+          reference: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          statut: string
+          type: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      review_wallet_operation: {
+        Args: {
+          p_admin: string
+          p_decision: string
+          p_note?: string
+          p_transaction: string
         }
         Returns: {
           admin_note: string | null

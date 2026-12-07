@@ -38,3 +38,5 @@ use the editor.
 - **HTML imports**: Reuse supplied board artwork and visual effects, but replace local game state, accounts and bots with the host intent/state bridge so multiplayer remains server-authoritative.
 - **Scoped home theme**: Keep the uploaded home theme scoped to the games screen and preserve shared navigation destinations, so profile appearance preferences still work elsewhere.
 - **Leaderboard bots**: Store simulated scores separately from real profiles and return an explicit bot marker, so fictitious records never gain account or wallet privileges.
+- **Admin onboarding**: Match verified Auth emails against a service-only allowlist and store grants only in user_roles, so signup metadata cannot grant administration.
+- **Unlimited games**: Clear room deadlines in a database trigger and never invoke automatic timeout/disconnect settlement, so old clients cannot reintroduce timers.

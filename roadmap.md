@@ -19,3 +19,10 @@
 ## Nouveaux fichiers fournis
 - [ ] Intégrer le Ludo fourni en priorité avec quatre comptes distincts et validation serveur
 - [ ] Appliquer le thème et les effets de Jeux_Liquide_1.html à l’accueil
+
+## Administration et disponibilité
+- [ ] Validation/refus des dépôts et retraits admin avec crédit atomique
+- [ ] Attribution du rôle admin à entrejfk@gmail.com et minexediii@gmail.com
+- [ ] Jeux temporaires indisponibles sauf Ludo et Échecs
+- [ ] Suppression du chronomètre et des défaites automatiques liées au temps
+- [ ] Vérification de la distribution des gains

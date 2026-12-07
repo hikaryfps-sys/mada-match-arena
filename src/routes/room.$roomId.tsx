@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Copy, Flag, Handshake, Clock, Trophy, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Flag, Handshake, Trophy, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { getRoomDetailsFn, roomControlFn, sendRoomMoveFn } from "@/lib/rooms.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, triggerHaptic, formatAriary } from "@/hooks/use-auth";
-import { calculateWinPayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
+import { GAME_TIME_LIMIT_SECONDS } from "@/lib/game-availability";
 
 export const Route = createFileRoute("/room/$roomId")({
   head: () => ({
@@ -35,9 +35,8 @@ function RoomArenaPage() {
   const controlRoom = useServerFn(roomControlFn);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState<number>(30);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["room", roomId],
     queryFn: () => getDetails({ data: { roomId } }),
     enabled: Boolean(user),
@@ -62,6 +61,7 @@ function RoomArenaPage() {
         roomId: room.id,
         inviteCode: room.invite_code,
         turnDeadline: room.turn_deadline,
+        timeLimitSeconds: GAME_TIME_LIMIT_SECONDS,
         gameSlug: game?.slug ?? null,
         stake: room.stake ?? 0,
         maxPlayers: room.max_players ?? 2,
@@ -97,7 +97,7 @@ function RoomArenaPage() {
     };
   }, [queryClient, roomId, user]);
 
-  // Presence heartbeat every 8s while active (server enforces 30s disconnect forfeit)
+  // Presence heartbeat; absence never ends a game automatically.
   useEffect(() => {
     if (!room || room.statut !== "en_cours" || !user) return;
     const beat = () => {
@@ -108,19 +108,6 @@ function RoomArenaPage() {
     return () => clearInterval(id);
   }, [controlRoom, room?.statut, roomId, user]);
 
-  // Turn countdown timer
-  useEffect(() => {
-    if (!room || room.statut !== "en_cours" || !room.turn_deadline) return;
-    const deadline = room.turn_deadline;
-    const tick = () => {
-      const diff = Math.max(0, Math.ceil((new Date(deadline).getTime() - Date.now()) / 1000));
-      setSecondsLeft(diff);
-      if (diff === 0) refetch();
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [refetch, room?.statut, room?.turn_deadline]);
 
   // Bridge iframe postMessage intents -> server validation
   useEffect(() => {
@@ -206,13 +193,7 @@ function RoomArenaPage() {
           </div>
         </div>
         {room.statut === "en_cours" ? (
-          <div
-            className={`apple-numeric flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
-              secondsLeft <= 8 ? "bg-destructive/15 text-destructive" : isMyTurn ? "bg-accent text-primary" : "bg-secondary text-muted-foreground"
-            }`}
-          >
-            <Clock className="h-3.5 w-3.5" /> {secondsLeft}s
-          </div>
+          <span className="text-xs font-semibold text-primary">{isMyTurn ? "À vous" : "En cours"}</span>
         ) : (
           <span className="rounded-full bg-secondary px-2.5 py-1 font-mono text-xs font-semibold">
             {room.invite_code}

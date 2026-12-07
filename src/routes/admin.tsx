@@ -26,13 +26,13 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const loadAdmin = useServerFn(adminListDataFn);
   const reviewTx = useServerFn(adminReviewTransactionFn);
   const upsertGame = useServerFn(adminUpsertGameFn);
 
-  const [tab, setTab] = useState<"tx" | "games">("tx");
+  const [tab, setTab] = useState<"tx" | "games" | "payouts">("tx");
   const [txFilter, setTxFilter] = useState<"en_attente" | "all">("en_attente");
   const [newGame, setNewGame] = useState({ nom: "", slug: "", icone: "🎮", url_html: "", description: "" });
   const [busy, setBusy] = useState(false);
@@ -107,7 +107,9 @@ function AdminPage() {
 
       <h1 className="apple-large-title">Panneau Administrateur</h1>
 
-      {error ? (
+      {!authLoading && !user ? (
+        <Link to="/auth" search={{ redirect: "/admin" }} className="mt-6 inline-block text-primary">Connexion administrateur</Link>
+      ) : error ? (
         <div className="apple-card mt-5 rounded-3xl p-6 text-center">
           <ShieldAlert className="mx-auto h-10 w-10 text-destructive" />
           <h2 className="apple-section-title mt-3">Accès refusé</h2>
@@ -119,21 +121,22 @@ function AdminPage() {
         <p className="mt-6 text-sm text-muted-foreground">Vérification des autorisations...</p>
       ) : (
         <div className="mt-5 space-y-5">
-          <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1">
-            <button
+          <div className="grid grid-cols-3 gap-1 rounded-2xl bg-secondary p-1">
+            <Button variant="ghost"
               type="button"
               onClick={() => setTab("tx")}
               className={`rounded-xl py-2 text-xs font-semibold ${tab === "tx" ? "bg-card shadow-xs" : "text-muted-foreground"}`}
             >
-              Dépôts & Retraits ({(data?.transactions ?? []).filter((t) => t.statut === "en_attente").length})
-            </button>
-            <button
+              Dépôts / Retraits
+            </Button>
+            <Button variant="ghost" onClick={() => setTab("payouts")} className={`rounded-xl text-xs ${tab === "payouts" ? "bg-card" : "text-muted-foreground"}`}>Mises / Gains</Button>
+            <Button variant="ghost"
               type="button"
               onClick={() => setTab("games")}
               className={`rounded-xl py-2 text-xs font-semibold ${tab === "games" ? "bg-card shadow-xs" : "text-muted-foreground"}`}
             >
-              Catalogue Jeux ({(data?.games ?? []).length})
-            </button>
+              Jeux
+            </Button>
           </div>
 
           {tab === "tx" ? (
@@ -147,6 +150,7 @@ function AdminPage() {
                 </Button>
               </div>
               {(data?.transactions ?? [])
+                .filter((t) => t.type === "depot" || t.type === "retrait")
                 .filter((t) => txFilter === "all" || t.statut === "en_attente")
                 .map((tx) => (
                   <div key={tx.id} className="apple-card space-y-2.5 rounded-2xl p-4">
@@ -175,6 +179,16 @@ function AdminPage() {
                     )}
                   </div>
                 ))}
+            </div>
+          ) : tab === "payouts" ? (
+            <div className="space-y-2">
+              {(data?.transactions ?? []).filter((tx) => tx.type === "gain" || tx.type === "mise").map((tx) => (
+                <div key={tx.id} className="apple-card flex items-center justify-between gap-3 rounded-2xl p-4">
+                  <div className="min-w-0"><div className="text-sm font-semibold">{tx.type === "gain" ? "Gain" : "Mise"} · {tx.user.username}</div>
+                    <div className="truncate text-xs text-muted-foreground">{tx.reference} · {new Date(tx.created_at).toLocaleString("fr-FR")}</div></div>
+                  <span className={`apple-numeric shrink-0 font-bold ${tx.type === "gain" ? "text-success" : "text-foreground"}`}>{tx.type === "gain" ? "+" : "−"}{formatAriary(tx.amount)}</span>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="space-y-4">

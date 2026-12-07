@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
+import { canPlayGame } from "@/lib/game-availability";
 
 function generateInviteCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -81,7 +82,6 @@ export const createOrMatchRoomFn = createServerFn({ method: "POST" })
       .object({
         gameId: z.string().uuid(),
         mode: z.enum(["matchmaking", "private", "public"]).default("matchmaking"),
-        turnSeconds: z.number().int().min(15).max(90).default(30),
         stake: z.number().int().min(0).max(5000000).optional(),
       })
       .parse(data),
@@ -92,13 +92,14 @@ export const createOrMatchRoomFn = createServerFn({ method: "POST" })
 
     const { data: game } = await supabaseAdmin
       .from("games")
-      .select("id, slug, mode, actif, min_stake, max_players")
+      .select("id, slug, mode, actif, min_stake, max_players, temporarily_unavailable")
       .eq("id", data.gameId)
       .eq("actif", true)
       .single();
     if (!game || game.mode !== "multiplayer") {
       throw new Error("Ce jeu ne propose pas de salons 1v1.");
     }
+    if (!canPlayGame(game)) throw new Error("Jeu temporairement indisponible.");
 
     const rule = getGameEconomyRule(game.slug);
     const minStake = Math.max(rule.minStake, game.min_stake ?? 0);
@@ -125,7 +126,7 @@ export const createOrMatchRoomFn = createServerFn({ method: "POST" })
     const inviteCode = generateInviteCode();
     const { data: created, error } = await supabaseAdmin.rpc("create_staked_room", {
       p_user: context.userId, p_game: game.id, p_code: inviteCode, p_stake: stake,
-      p_public: data.mode !== "private", p_seconds: data.turnSeconds,
+      p_public: data.mode !== "private", p_seconds: 30, // Legacy field only; the database clears all deadlines.
       p_payout: calculateWinPayout(game.slug, stake),
     });
     if (error || !created) throw new Error(error?.message ?? "Impossible de créer le salon.");
@@ -157,8 +158,9 @@ export const joinRoomByCodeFn = createServerFn({ method: "POST" })
     if (!room) throw new Error("Salon introuvable.");
     const ids = getRoomPlayerIds(room);
     if (ids.includes(context.userId)) return { roomId: room.id };
-    const { data: game } = await context.supabase.from("games").select("slug").eq("id", room.game_id).single();
+    const { data: game } = await context.supabase.from("games").select("slug, actif, temporarily_unavailable").eq("id", room.game_id).single();
     if (!game) throw new Error("Jeu introuvable.");
+    if (!canPlayGame(game)) throw new Error("Jeu temporairement indisponible.");
     const { data: joined, error } = await supabaseAdmin.rpc("join_staked_room", {
       p_user: context.userId, p_room: room.id, p_expected: ids,
       p_state: createInitialMultiplayerState(game.slug, [...ids, context.userId]),
@@ -182,14 +184,7 @@ export const getRoomDetailsFn = createServerFn({ method: "GET" })
       throw new Error("Accès refusé à cette partie.");
     }
 
-    let currentRoom = room;
-    if (isParticipant && room.statut === "en_cours") {
-      const { data: checked, error } = await supabaseAdmin.rpc("control_staked_room", {
-        p_user: context.userId, p_room: room.id, p_action: "check_time",
-      });
-      if (error) throw new Error(error.message);
-      if (checked) currentRoom = checked;
-    }
+    const currentRoom = room;
 
     const { data: game } = await supabaseAdmin
       .from("games")
@@ -249,8 +244,9 @@ export const sendRoomMoveFn = createServerFn({ method: "POST" })
       throw new Error("Ce n'est pas votre tour.");
     }
 
-    const { data: game } = await supabaseAdmin.from("games").select("slug").eq("id", room.game_id).single();
+    const { data: game } = await supabaseAdmin.from("games").select("slug, actif, temporarily_unavailable").eq("id", room.game_id).single();
     if (!game) throw new Error("Jeu introuvable.");
+    if (!canPlayGame(game)) throw new Error("Jeu temporairement indisponible.");
 
     let step: {
       nextState: unknown;

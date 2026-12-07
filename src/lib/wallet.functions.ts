@@ -115,7 +115,7 @@ export const adminListDataFn = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("transactions")
         .select("*")
-        .in("type", ["depot", "retrait"])
+        .in("type", ["depot", "retrait", "mise", "gain"])
         .order("created_at", { ascending: false })
         .limit(100),
       supabaseAdmin.from("games").select("*").order("sort_order", { ascending: true }),
@@ -155,49 +155,11 @@ export const adminReviewTransactionFn = createServerFn({ method: "POST" })
     if (!isAdmin) throw new Error("Accès réservé aux administrateurs.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: tx } = await supabaseAdmin
-      .from("transactions")
-      .select("*")
-      .eq("id", data.transactionId)
-      .eq("statut", "en_attente")
-      .maybeSingle();
-
-    if (!tx) throw new Error("Transaction introuvable ou déjà traitée.");
-
-    const { data: updated, error } = await supabaseAdmin
-      .from("transactions")
-      .update({
-        statut: data.decision,
-        admin_note: data.adminNote || null,
-        reviewed_by: context.userId,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq("id", tx.id)
-      .eq("statut", "en_attente")
-      .select("*")
-      .maybeSingle();
-
-    if (error || !updated) throw new Error("Impossible de valider cette transaction.");
-
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("balance")
-      .eq("id", tx.user_id)
-      .single();
-
-    if (profile) {
-      if (tx.type === "depot" && data.decision === "valide") {
-        await supabaseAdmin
-          .from("profiles")
-          .update({ balance: profile.balance + tx.amount })
-          .eq("id", tx.user_id);
-      } else if (tx.type === "retrait" && data.decision === "refuse") {
-        await supabaseAdmin
-          .from("profiles")
-          .update({ balance: profile.balance + tx.amount })
-          .eq("id", tx.user_id);
-      }
-    }
+    const { data: updated, error } = await supabaseAdmin.rpc("review_wallet_operation", {
+      p_admin: context.userId, p_transaction: data.transactionId,
+      p_decision: data.decision, p_note: data.adminNote ?? "",
+    });
+    if (error || !updated) throw new Error(error?.message ?? "Impossible de traiter cette opération.");
     return updated;
   });
 
@@ -255,6 +217,7 @@ export const adminUpsertGameFn = createServerFn({ method: "POST" })
         url_html: data.url_html,
         description: data.description ?? "",
         mode: data.mode ?? "solo",
+        temporarily_unavailable: !["ludo", "chess"].includes(data.slug),
         accent_color: data.accent_color ?? "#007AFF",
         actif: data.actif ?? true,
       })

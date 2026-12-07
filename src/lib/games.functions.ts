@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { canPlayGame } from "@/lib/game-availability";
 
 function createPublicSupabase() {
   const url = process.env["SUPABASE_URL"]!;
@@ -26,7 +27,7 @@ export const listGamesFn = createServerFn({ method: "GET" }).handler(async () =>
   const supabasePublic = createPublicSupabase();
   const { data, error } = await supabasePublic
     .from("games")
-    .select("id, slug, nom, icone, url_html, description, mode, accent_color, actif, sort_order, min_stake, max_players, win_reward_label")
+    .select("id, slug, nom, icone, url_html, description, mode, accent_color, actif, sort_order, min_stake, max_players, win_reward_label, temporarily_unavailable")
     .eq("actif", true)
     .order("sort_order", { ascending: true });
   if (error) throw new Error("Impossible de charger les jeux.");
@@ -64,11 +65,12 @@ export const startSoloSessionFn = createServerFn({ method: "POST" })
 
     const { data: game } = await supabaseAdmin
       .from("games")
-      .select("id, slug, nom, actif")
+      .select("id, slug, nom, actif, temporarily_unavailable")
       .eq("id", data.gameId)
       .eq("actif", true)
       .single();
     if (!game) throw new Error("Jeu introuvable ou inactif.");
+    if (!canPlayGame(game)) throw new Error("Jeu temporairement indisponible.");
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
@@ -128,6 +130,8 @@ export const submitSoloActionFn = createServerFn({ method: "POST" })
       .single();
 
     if (!session) throw new Error("Session de jeu introuvable.");
+    const { data: sessionGame } = await context.supabase.from("games").select("actif, temporarily_unavailable").eq("id", session.game_id).single();
+    if (!sessionGame || !canPlayGame(sessionGame)) throw new Error("Jeu temporairement indisponible.");
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")

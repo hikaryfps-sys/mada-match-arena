@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GameArtwork } from "@/components/GameArtwork";
+import { canPlayGame } from "@/lib/game-availability";
 
 const gamesQueryOptions = queryOptions({
   queryKey: ["games"],
@@ -51,7 +52,8 @@ function JeuxPage() {
   const [stakeInput, setStakeInput] = useState<string>("500");
   const [launching, setLaunching] = useState(false);
 
-  function handleOpenGame(game: GameItem & { min_stake?: number; max_players?: number; win_reward_label?: string }) {
+  function handleOpenGame(game: GameItem & { min_stake?: number; max_players?: number; win_reward_label?: string; temporarily_unavailable: boolean; actif: boolean }) {
+    if (!canPlayGame(game)) return;
     triggerAppleFeedback("tap");
     if (!user) {
       toast.info("Connectez-vous pour enregistrer vos scores et jouer en 1v1.");
@@ -79,7 +81,7 @@ function JeuxPage() {
     setLaunching(true);
     try {
       const res = await createOrMatch({
-        data: { gameId: multiSheetGame.id, mode, turnSeconds: 30, stake: parsedStake },
+        data: { gameId: multiSheetGame.id, mode, stake: parsedStake },
       });
       setMultiSheetGame(null);
       toast.success(
@@ -102,6 +104,7 @@ function JeuxPage() {
           <motion.button
             key={game.id}
             type="button"
+            disabled={!canPlayGame(game)}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={reducedMotion ? { duration: 0.16 } : { ...APPLE_SPRING.default, delay: idx * 0.035 }}
@@ -129,7 +132,7 @@ function JeuxPage() {
             </div>
             <div className="mt-1 flex items-center justify-between text-sm font-semibold text-primary">
               <span>
-                {game.mode === "multiplayer" && (game.min_stake ?? 0) > 0
+                  {!canPlayGame(game) ? "Temporairement indisponible" : game.mode === "multiplayer" && (game.min_stake ?? 0) > 0
                   ? `Mise ${formatAriary(game.min_stake ?? 0)}`
                   : game.mode === "multiplayer"
                     ? "Jouer"

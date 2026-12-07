@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Swords, KeyRound, Plus, ArrowRight, Clock } from "lucide-react";
+import { Swords, KeyRound, Plus, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { createOrMatchRoomFn, joinRoomByCodeFn, listRoomsFn } from "@/lib/rooms.
 import { useAuth, triggerHaptic, formatAriary } from "@/hooks/use-auth";
 import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
 import { supabase } from "@/integrations/supabase/client";
+import { canPlayGame } from "@/lib/game-availability";
 
 export const Route = createFileRoute("/salons")({
   head: () => ({
@@ -38,7 +39,6 @@ function SalonsPage() {
   const joinRoom = useServerFn(joinRoomByCodeFn);
 
   const [selectedGameId, setSelectedGameId] = useState<string>("");
-  const [turnSeconds, setTurnSeconds] = useState<number>(30);
   const [stake, setStake] = useState<number>(500);
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +48,7 @@ function SalonsPage() {
     queryFn: () => listGames(),
   });
 
-  const multiGames = games.filter((g) => g.mode === "multiplayer");
+  const multiGames = games.filter((g) => g.mode === "multiplayer" && canPlayGame(g));
   const activeGameId = selectedGameId || multiGames[0]?.id || "";
   const activeGame = multiGames.find((g) => g.id === activeGameId) ?? multiGames[0] ?? null;
   const activeRule = activeGame ? getGameEconomyRule(activeGame.slug) : null;
@@ -84,7 +84,7 @@ function SalonsPage() {
     setBusy(true);
     triggerHaptic(12);
     try {
-      const res = await createOrMatch({ data: { gameId: activeGameId, mode, turnSeconds, stake } });
+      const res = await createOrMatch({ data: { gameId: activeGameId, mode, stake } });
       toast.success(res.matched ? "Salon complet ! La partie démarre." : `Salon ouvert · Code ${res.inviteCode}`);
       navigate({ to: "/room/$roomId", params: { roomId: res.roomId } });
     } catch (err) {
@@ -203,25 +203,6 @@ function SalonsPage() {
             </div>
           ) : null}
 
-          <div className="mt-3 flex items-center justify-between rounded-2xl bg-secondary/70 px-3 py-2 text-xs">
-            <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" /> Chrono par coup
-            </span>
-            <div className="flex gap-1.5">
-              {[20, 30, 60].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setTurnSeconds(s)}
-                  className={`rounded-lg px-2.5 py-1 font-semibold apple-numeric ${
-                    turnSeconds === s ? "bg-card text-primary shadow-xs" : "text-muted-foreground"
-                  }`}
-                >
-                  {s}s
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div className="mt-3.5 grid grid-cols-2 gap-2.5">
             <Button

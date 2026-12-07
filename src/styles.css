@@ -384,7 +384,7 @@
 .liquid-game-board > img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .liquid-game-frost { position: absolute; inset: 20% 0 0; backdrop-filter: blur(7px); background: var(--liquid-frost); }
 .liquid-game-piece { position: absolute; z-index: 3; right: 18px; top: -36px; width: 78px; height: auto; transform: rotate(14deg); pointer-events: none; filter: var(--liquid-piece-shadow); }
-.liquid-game-badge { position: absolute; top: 14px; left: 14px; }
+.liquid-game-card > .liquid-game-badge { position: absolute; top: 14px; left: 14px; width: fit-content; }
 .liquid-home .apple-large-title { font-size: 2.2rem; letter-spacing: 0; }
 .liquid-home header .apple-caption { font-size: 1rem; }
 .liquid-dock { position: fixed; z-index: 40; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); width: min(520px, calc(100% - 28px)); height: 108px; transform: translateX(-50%); pointer-events: none; }
