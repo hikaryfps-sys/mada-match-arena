@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { calculateWinPayout, getGameEconomyRule } from "@/lib/economy";
 import { canPlayGame } from "@/lib/game-availability";
+import { prioritizeWaitingRooms, roomSeats, isRoomJoinConflict } from "@/lib/matchmaking";
 
 function generateInviteCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -103,23 +104,27 @@ export const createOrMatchRoomFn = createServerFn({ method: "POST" })
 
     const rule = getGameEconomyRule(game.slug);
     const minStake = Math.max(rule.minStake, game.min_stake ?? 0);
-        const stake = data.stake ?? minStake;
+    const stake = data.stake ?? minStake;
     if (stake < minStake) {
       throw new Error(`Mise minimum pour ce jeu : ${minStake} Ar.`);
     }
 
     if (data.mode === "matchmaking") {
-      const { data: candidates } = await context.supabase.from("rooms").select("*")
+      const { data: candidates, error: searchError } = await context.supabase.from("rooms").select("*")
         .eq("game_id", game.id).eq("statut", "attente").eq("is_public", true)
-        .eq("stake", stake).order("created_at").limit(10);
-      const openRoom = candidates?.find((r) => !getRoomPlayerIds(r).includes(context.userId) && r.player_ids.length < r.max_players);
-      if (openRoom) {
-        const ids = getRoomPlayerIds(openRoom);
+        .eq("stake", stake).order("created_at");
+      if (searchError) throw new Error("Impossible de rechercher les parties en attente.");
+      for (const openRoom of prioritizeWaitingRooms(candidates ?? [], context.userId)) {
+        const ids = roomSeats(openRoom);
+        if (ids.includes(context.userId)) return { roomId: openRoom.id, inviteCode: openRoom.invite_code, matched: false };
         const { data: joined, error } = await supabaseAdmin.rpc("join_staked_room", {
           p_user: context.userId, p_room: openRoom.id, p_expected: ids,
           p_state: createInitialMultiplayerState(game.slug, [...ids, context.userId]),
         });
-        if (error) throw new Error(error.message);
+        if (error) {
+          if (isRoomJoinConflict(error.message)) continue;
+          throw new Error(error.message);
+        }
         if (joined) return { roomId: joined.id, inviteCode: joined.invite_code, matched: joined.statut === "en_cours" };
       }
     }

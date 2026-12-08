@@ -1,5 +1,10 @@
 # Roadmap — Bride vola
 
+## Matchmaking et adversaires automatisés
+- [x] Rejoindre les salons publics en attente de même jeu et même mise, reprendre sa place, réessayer les conflits
+- [x] Retirer le texte Bot à côté des noms tout en conservant une identification distincte
+- [ ] Compléter les salons avec des bots nommés et faire évoluer leurs scores selon les parties — mises et gains en Ar confirmés ; attend le choix de financement (réserve ou compte admin) avant de débiter ou financer des places automatisées
+
 - [x] Activer Lovable Cloud et l'authentification email
 - [x] Appliquer la migration base de données (profiles, user_roles, games, rooms, moves, matches, leaderboard, transactions, solo_sessions + RLS + Realtime)
 - [x] Créer le système de design Apple (src/styles.css, typographie, matériaux translucides, ressorts)

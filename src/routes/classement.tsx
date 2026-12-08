@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Medal } from "lucide-react";
+import { Trophy, Medal, Bot } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AppleSegmentedControl } from "@/components/AppleSegmentedControl";
 import { getLeaderboardFn, listGamesFn } from "@/lib/games.functions";
@@ -148,7 +148,6 @@ function ClassementPage() {
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold">
                         {row.username} {isMe ? <span className="text-xs text-primary">(Vous)</span> : null}
-                        {row.is_bot ? <span className="ml-1 text-[10px] font-medium text-muted-foreground">Bot</span> : null}
                       </div>
                       <div className="text-xs text-muted-foreground apple-numeric">
                         {row.total_wins} victoire{Number(row.total_wins) > 1 ? "s" : ""} · {row.total_matches} partie{Number(row.total_matches) > 1 ? "s" : ""}
@@ -157,6 +156,7 @@ function ClassementPage() {
                   </div>
                   <div className="apple-numeric shrink-0 text-right">
                     <div className="text-sm font-bold text-primary">{row.total_points} pts</div>
+                    {row.is_bot ? <span title="Joueur automatisé · score simulé" aria-label="Joueur automatisé · score simulé" className="inline-flex text-muted-foreground"><Bot className="h-3.5 w-3.5" /></span> : null}
                   </div>
                 </div>
               );
