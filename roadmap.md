@@ -10,19 +10,19 @@
 - [x] Vérifier le build, les tests et le parcours complet dans le navigateur mobile (390x844)
 
 ## Règles financières et classement
-- [ ] Vérifier les minima dépôt 1 000 Ar et retrait 2 000 Ar
-- [ ] Sécuriser les mises et gains, les salons Ludo à quatre joueurs et les bonus Dune Rush
-- [ ] Identifier les 30 bots du classement et vérifier les filtres
-- [ ] Tester les parcours avec des comptes de test
+- [x] Vérifier les minima dépôt 1 000 Ar et retrait 2 000 Ar
+- [x] Sécuriser les mises et gains, les salons Ludo à quatre joueurs et les bonus Dune Rush (Dune Rush temporairement désactivé)
+- [x] Identifier les 30 bots du classement et vérifier les filtres
+- [x] Tester les parcours avec des comptes de test
 - [x] Gains confirmés : Ludo 3× la mise, Échecs 2× ; Dune Rush pièces et pot
 
 ## Nouveaux fichiers fournis
-- [ ] Intégrer le Ludo fourni en priorité avec quatre comptes distincts et validation serveur
-- [ ] Appliquer le thème et les effets de Jeux_Liquide_1.html à l’accueil
+- [x] Intégrer le Ludo fourni en priorité avec quatre comptes distincts et validation serveur
+- [x] Appliquer le thème et les effets de Jeux_Liquide_1.html à l’accueil
 
 ## Administration et disponibilité
-- [ ] Validation/refus des dépôts et retraits admin avec crédit atomique
-- [ ] Attribution du rôle admin à entrejfk@gmail.com et minexediii@gmail.com
-- [ ] Jeux temporaires indisponibles sauf Ludo et Échecs
-- [ ] Suppression du chronomètre et des défaites automatiques liées au temps
-- [ ] Vérification de la distribution des gains
+- [x] Validation/refus des dépôts et retraits admin avec crédit atomique
+- [x] Configurer les deux emails admin et confirmer les droits de minexediii@gmail.com et entrejfk@gmail.com après vérification de leurs emails
+- [x] Jeux temporaires indisponibles sauf Ludo et Échecs
+- [x] Suppression du chronomètre et des défaites automatiques liées au temps
+- [x] Vérification de la distribution des gains : Ludo 1 500 Ar et Échecs 2 000 Ar, un seul crédit par partie, portefeuille et historique admin vérifiés

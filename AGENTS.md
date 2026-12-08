@@ -40,3 +40,4 @@ use the editor.
 - **Leaderboard bots**: Store simulated scores separately from real profiles and return an explicit bot marker, so fictitious records never gain account or wallet privileges.
 - **Admin onboarding**: Match verified Auth emails against a service-only allowlist and store grants only in user_roles, so signup metadata cannot grant administration.
 - **Unlimited games**: Clear room deadlines in a database trigger and never invoke automatic timeout/disconnect settlement, so old clients cannot reintroduce timers.
+- **Database rule tests**: Run admin-email trigger tests against the applied SQL in isolated PGlite, so verification and revocation are tested without touching live Auth accounts.
