@@ -3,7 +3,7 @@
 ## Matchmaking et adversaires automatisés
 - [x] Rejoindre les salons publics en attente de même jeu et même mise, reprendre sa place, réessayer les conflits
 - [x] Retirer le texte Bot à côté des noms tout en conservant une identification distincte
-- [ ] Compléter les salons avec des bots nommés et faire évoluer leurs scores selon les parties — mises et gains en Ar confirmés ; attend le choix de financement (réserve ou compte admin) avant de débiter ou financer des places automatisées
+- [ ] Compléter les salons avec des bots nommés et faire évoluer leurs scores selon les parties — mises et gains en Ar financés par un administrateur ; attend la désignation du compte financeur avant activation et tout débit
 
 - [x] Activer Lovable Cloud et l'authentification email
 - [x] Appliquer la migration base de données (profiles, user_roles, games, rooms, moves, matches, leaderboard, transactions, solo_sessions + RLS + Realtime)
